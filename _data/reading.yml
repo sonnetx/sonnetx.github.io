@@ -9,14 +9,14 @@
 # photos/books/. Until it has one, the Reading page shows a plain title card.
 
 current:
+  - title: Of Human Bondage
+    author: W. Somerset Maugham
+    added: 2026-11-28
   - title: The Gentle Romance
     author: Richard Ngo
     added: 2026-08-01
 
 to_read:
-  - title: Of Human Bondage
-    author: W. Somerset Maugham
-    added: 2026-11-24
   - title: The History of Sexuality, Volume 1
     author: Michel Foucault
     added: 2026-11-12
