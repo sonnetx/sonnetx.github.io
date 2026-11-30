@@ -8,9 +8,6 @@
     <title>Restaurants - Sonnet Xu</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
     <link rel="stylesheet" href="/sidebar.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&display=swap" rel="stylesheet">
     <style>
         :root {
             --paper: #fbf8f1;
@@ -20,8 +17,7 @@
             --line: rgba(63, 58, 52, 0.13);
             --accent: #b5523b;
             --max-width: 1120px;
-            --hand: 'Caveat', 'Bradley Hand', 'Segoe Print', cursive;
-            --display: 'Fraunces', Georgia, 'Times New Roman', serif;
+            --serif: Georgia, 'Times New Roman', serif;
             --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             --gap: 16px;
         }
@@ -68,19 +64,16 @@
 
         /* Title */
         .page-title {
-            font-family: var(--display);
-            font-size: 62px;
-            font-weight: 400;
-            font-style: italic;
-            font-variation-settings: 'SOFT' 100, 'WONK' 1;
-            line-height: 1;
-            letter-spacing: -0.5px;
+            font-family: var(--serif);
+            font-size: 36px;
+            font-weight: normal;
+            line-height: 1.1;
             color: var(--accent);
         }
 
         .page-sub {
-            font-family: var(--hand);
-            font-size: 27px;
+            font-family: var(--serif);
+            font-size: 18px;
             line-height: 1.2;
             color: var(--ink-soft);
             margin-top: 8px;
@@ -154,8 +147,8 @@
             max-width: 200px;
             margin: 0 auto;
             padding: 3px 4px 4px;
-            font-family: var(--hand);
-            font-size: 20px;
+            font-family: var(--serif);
+            font-size: 14px;
             line-height: 1.1;
             text-align: center;
             white-space: nowrap;
@@ -378,10 +371,9 @@
         }
 
         .note h3 {
-            font-family: var(--display);
+            font-family: var(--serif);
             font-size: 20px;
-            font-weight: 500;
-            font-variation-settings: 'SOFT' 50;
+            font-weight: normal;
             line-height: 1.2;
             overflow-wrap: anywhere;
         }
@@ -596,9 +588,9 @@
 
         .pile-name {
             display: block;
-            font-family: var(--hand);
-            font-size: 34px;
-            font-weight: 600;
+            font-family: var(--serif);
+            font-size: 22px;
+            font-weight: normal;
             line-height: 1;
         }
 
@@ -636,9 +628,9 @@
         }
 
         .area-head h2 {
-            font-family: var(--hand);
-            font-size: 44px;
-            font-weight: 600;
+            font-family: var(--serif);
+            font-size: 26px;
+            font-weight: normal;
             line-height: 1;
         }
 
@@ -706,8 +698,8 @@
         .area-label {
             display: inline-block;
             transform: translate(-50%, calc(-100% - 12px));
-            font-family: var(--hand);
-            font-size: 24px;
+            font-family: var(--serif);
+            font-size: 15px;
             font-weight: 600;
             line-height: 1;
             white-space: nowrap;
@@ -766,9 +758,9 @@
         }
 
         .pop h3 {
-            font-family: var(--display);
+            font-family: var(--serif);
             font-size: 17px;
-            font-weight: 500;
+            font-weight: normal;
             line-height: 1.2;
         }
 
@@ -808,8 +800,8 @@
 
         .empty {
             padding: 40px 0;
-            font-family: var(--hand);
-            font-size: 28px;
+            font-family: var(--serif);
+            font-size: 18px;
             text-align: center;
             color: var(--ink-soft);
         }
@@ -845,8 +837,8 @@
 
         .lightbox figcaption {
             margin-top: 10px;
-            font-family: var(--hand);
-            font-size: 28px;
+            font-family: var(--serif);
+            font-size: 18px;
             line-height: 1.1;
             text-align: center;
             color: #fffdf8;
@@ -899,11 +891,11 @@
             }
 
             .page-title {
-                font-size: 48px;
+                font-size: 28px;
             }
 
             .page-sub {
-                font-size: 23px;
+                font-size: 16px;
             }
 
             .ribbon {
@@ -916,7 +908,7 @@
             }
 
             .snap span {
-                font-size: 18px;
+                font-size: 13px;
             }
 
             .toolbar {
@@ -959,7 +951,7 @@
             }
 
             .pile-name {
-                font-size: 28px;
+                font-size: 20px;
             }
 
             .lb-prev { left: 6px; }
