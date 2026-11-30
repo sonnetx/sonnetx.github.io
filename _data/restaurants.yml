@@ -36,5 +36,33 @@ places:
   lat: 37.564122
   lng: -122.323662
   url: https://maps.app.goo.gl/J8VBttjidvnZv3s59
+- name: NaYa Dessert Cafe
+  status: been
+  area: San Francisco
+  cuisine: Thai desserts
+  visited: 2026-11-29
+  note: So overpriced, but so good.
+  lat: 37.777177
+  lng: -122.424853
+  url: https://www.google.com/maps/search/?api=1&query=NaYa+Dessert+Cafe+535+Octavia+St+San+Francisco+CA
+  address: 535 Octavia St, San Francisco, CA 94102
+- name: Anatolian Kitchen
+  status: been
+  area: Palo Alto
+  cuisine: Turkish
+  note: It was okay.
+  lat: 37.427102
+  lng: -122.144448
+  url: https://www.google.com/maps/search/?api=1&query=Anatolian+Kitchen+340+California+Ave+Palo+Alto+CA
+  address: 340 California Ave, Palo Alto, CA 94306
+- name: Zachary's Chicago Pizza
+  status: been
+  area: Oakland
+  cuisine: Pizza
+  note: The deep dish was okay.
+  lat: 37.846282
+  lng: -122.252177
+  url: https://www.google.com/maps/search/?api=1&query=Zachary%27s+Chicago+Pizza+5801+College+Ave+Oakland+CA
+  address: 5801 College Ave, Oakland, CA 94618
 
 ignored: []
