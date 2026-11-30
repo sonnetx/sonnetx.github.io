@@ -361,7 +361,7 @@
                         <div class="card-body">
                             <h2 class="card-title"><a href="firstkernel/">firstkernel</a></h2>
                             <p class="card-venue">2026</p>
-                            <p class="card-desc">A fused MoE layer you can drop into vLLM on an H100, or replace. The harness grades the next kernel the same way. Prefill was 1.22× at the layer and 1.12× in the engine.</p>
+                            <p class="card-desc">A fused mixture-of-experts layer for vLLM, developed with coding agents. On Qwen3-30B-A3B and one H100, prefill reaches a 1.22× layer speedup and an 11.6% engine throughput gain. Includes the evaluation harness.</p>
                             <p class="card-links">
                                 <a href="firstkernel/">Writeup</a>
                                 <a href="https://github.com/sonnetx/firstkernel" target="_blank">Code</a>
@@ -374,7 +374,7 @@
                         <div class="card-body">
                             <h2 class="card-title"><a href="co-kernel/">co-kernel</a></h2>
                             <p class="card-venue">Sherlock, 2026</p>
-                            <p class="card-desc">A harness that checks whether a kernel ranking survives a noisy neighbor. On an H100, the kernel 24% faster alone was 10% slower once a neighbor held half the register file. Bring your own kernels, or your own neighbor.</p>
+                            <p class="card-desc">A harness for comparing GPU kernels in isolation and under controlled contention. In one H100 experiment, two matrix-vector kernels reverse order with a synthetic neighbor. The isolated winner becomes about 10% slower.</p>
                             <p class="card-links">
                                 <a href="co-kernel/">Note</a>
                                 <a href="https://github.com/sonnetx/co-kernel" target="_blank">Code</a>

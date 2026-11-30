@@ -5,10 +5,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>A faster MoE layer you can install, or replace. - Sonnet Xu</title>
-    <meta name="description" content="A drop-in fused MoE layer for vLLM on H100, and a harness that grades the next kernel the same way. Qwen3-30B prefill was 1.22× at the layer and 1.12× in the engine.">
-    <meta property="og:title" content="A faster MoE layer you can install, or replace.">
-    <meta property="og:description" content="Install it in vLLM, or replace kernel.py. The harness grades the next one against an fp32 reference. Prefill was 1.22× at the layer and 1.12× in the engine.">
+    <title>A faster mixture-of-experts layer for vLLM - Sonnet Xu</title>
+    <meta name="description" content="firstkernel fuses a mixture-of-experts layer for vLLM on H100. Qwen3-30B-A3B reaches a 1.216× layer speedup at long prefill and a 1.116× prefill throughput gain in the engine.">
+    <meta property="og:title" content="A faster mixture-of-experts layer for vLLM">
+    <meta property="og:description" content="Agent-guided kernel optimization, checked from layer timing through vLLM integration. Prefill throughput improves by 11.6% and decode by about 2% on one H100.">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://sonnetx.github.io/firstkernel/">
     <meta property="og:image" content="https://sonnetx.github.io/photos/projects/firstkernel.jpg">
@@ -265,31 +265,50 @@
 
     <div class="container">
         <main>
-            <h1>A faster MoE layer you can install, or replace.</h1>
-            <p class="lede">firstkernel is a drop-in for vLLM’s unquantized bf16 SwiGLU path on Hopper, and a harness for whatever you put in its place. The layer is one file and runs in two GPU launches instead of five. On Qwen3-30B-A3B it is 1.216× the tuned kernel at long prefill, and 1.116× once it is back inside the engine.</p>
-            <p class="meta">H100, bf16, vLLM 0.28.x. The bundled launch table is for 128 experts of width 768. Other shapes run, on the heuristic, until you retune them.</p>
+            <h1>A faster mixture-of-experts layer for vLLM</h1>
+            <p class="lede">firstkernel is a fused mixture-of-experts (MoE) layer for vLLM. On Qwen3-30B-A3B, it reaches a 1.216× layer speedup when processing long prompts and a 1.116× throughput gain after integration into the engine.</p>
+            <p class="meta">Qwen3-30B-A3B &middot; One H100 80GB &middot; bf16 &middot; vLLM 0.28.0</p>
 
-            <h2>Install it</h2>
-            <p>Patch before the engine is built, and keep the worker in-process so the patch reaches it. Quantized paths, LoRA, and expert remapping stay on the stock kernel.</p>
-<pre>import os
-os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
-import vllm, firstkernel
-firstkernel.install()
-llm = vllm.LLM(model="Qwen/Qwen3-30B-A3B")</pre>
-            <p>Or call the layer on tensors shaped the way vLLM already does: <code>moe(hidden_states, w1, w2, topk_weights, topk_ids)</code>. Check it on your GPU first with <code>python -m firstkernel.selftest</code>.</p>
+            <p>The project uses coding agents to develop kernel changes and evaluates each change through correctness checks, layer benchmarks, and model execution. An isolated layer speedup can shrink once attention, scheduling, and other engine costs enter the measurement. The repository includes the resulting kernel and the harness used to evaluate it.</p>
 
-            <h2>Replace it</h2>
-            <p>The kernel is <code>firstkernel/kernel.py</code>. SwiGLU-in-the-epilogue, the atomic top-k reduction, and the TMA weight loads are separate functions, so you can delete one and see what it was worth. Copy the file, expose <code>moe(...)</code>, and the harness times it against the tuned reference on identical inputs.</p>
-<pre>cp firstkernel/kernel.py my_kernel.py
-printf 'from my_kernel import moe\n' > kernels/mine.py
-python3 harness/bench.py --candidate kernels/mine.py \
-    --compare kernels/standalone.py --set dev</pre>
-            <p>A number is reported only if the candidate matches an fp32 implementation of the MoE definition, changes when its inputs change, returns its own buffer, and stays above the HBM-bandwidth floor. <code>src/tune_moe.py</code> rebuilds the launch table for another expert shape or GPU. It ranks candidates, then remeasures the finalists, because a one-stage search picked its own noise at 15 of 15 shapes. Point <code>FK_MOE_CONFIG</code> at your table.</p>
+            <h2>The optimization target</h2>
 
-            <h2>What this one measured</h2>
+            <p>An MoE layer routes each token to a subset of expert networks and combines their outputs. In our Qwen3 profile, vLLM's expert-projection kernel accounts for 47.9% of GPU time during prefill, when the model processes the prompt, and 66.5% during decode, when it generates new tokens. Optimizing the expert computation therefore targets a substantial share of model execution.</p>
+
+            <p>Before changing the kernel, we tune its launch parameters. The H100 configuration table has no entry for this model's 128 experts of width 768, so stock vLLM uses a generic heuristic. Tuning improves weighted layer performance by 1.015×. Every subsequent kernel comparison uses that tuned reference.</p>
+
+            <h2>Kernel design</h2>
+
+            <p>Four coding-agent branches investigate activation fusion, output-reduction fusion, decode specialization, and weight loading. Each receives the same starting implementation and ten benchmark submissions. A fifth agent combines three compatible changes into a layer that uses two GPU launches instead of five.</p>
+
+            <p>The first launch computes the gate and up projections, then applies the SwiGLU activation while the values remain in fp32 registers. The second computes the down projection, applies the routing weights, and sums expert outputs directly into the output buffer using bf16 atomic additions. Fusion removes intermediate buffers and their memory traffic. At 1,024 tokens and above, both launches use Hopper's Tensor Memory Accelerator (TMA) to load expert weights.</p>
+
+            <div class="paths">
+                <div class="path">
+                    <div class="who">Stock layer, five launches</div>
+                    <ol>
+                        <li>Gate and up projections</li>
+                        <li>SwiGLU</li>
+                        <li>Down projection</li>
+                        <li>Weight and sum expert outputs</li>
+                        <li>Write the output</li>
+                    </ol>
+                </div>
+                <div class="path">
+                    <div class="who">firstkernel, two launches</div>
+                    <ol>
+                        <li>Gate and up projections with SwiGLU</li>
+                        <li>Down projection with routing weights and atomic summation</li>
+                    </ol>
+                </div>
+            </div>
+            <h2>Layer and engine results</h2>
+
+            <p>The final layer evaluation follows candidate selection and uses fresh routing seeds. It includes ten token counts held out from development and validation, plus the three production sizes. All thirteen cases pass correctness and stability checks. At 16,384 tokens the layer reaches 1.216× the tuned reference's performance. The 64-token decode case improves by 1.037×.</p>
+
             <figure>
-                <img src="/photos/projects/firstkernel.jpg" width="2000" height="1250" alt="Matplotlib plot of layer speedup against token count on a log axis. Decode sits at 1.037×. Prefill reaches 1.216× at 16,384 tokens.">
-                <figcaption>Held-out token counts, paired in one process against the tuned kernel. Nothing was tuned after this run.</figcaption>
+                <img src="/photos/projects/firstkernel.jpg" width="2000" height="1250" alt="MoE layer speedup by token count. The 64-token decode case reaches 1.037× and the 16,384-token prefill case reaches 1.216×.">
+                <figcaption>Final layer speedups against the tuned reference, paired in one process on identical inputs.</figcaption>
             </figure>
             <div class="stats">
                 <div class="stat"><b>1.216×</b><span>layer, 16,384 tokens</span></div>
@@ -297,34 +316,13 @@ python3 harness/bench.py --candidate kernels/mine.py \
                 <div class="stat"><b>1.037×</b><span>layer, 64-token decode</span></div>
                 <div class="stat"><b>1.020×</b><span>vLLM, decode workload</span></div>
             </div>
-            <p>Fusion and TMA remove traffic whose share of the layer grows with the token count. Decode is already streaming expert weights at about 75% of peak HBM bandwidth, and that shape is 96% of layer calls in the profiled mix, so the same change has little left to take there.</p>
 
-            <div class="paths">
-                <div class="path">
-                    <div class="who">Stock, five launches</div>
-                    <ol>
-                        <li>Gate and up GEMM</li>
-                        <li>SwiGLU</li>
-                        <li>Down GEMM</li>
-                        <li>Router-weighted top-k reduction</li>
-                        <li>Write the output</li>
-                    </ol>
-                </div>
-                <div class="path">
-                    <div class="who">This kernel, two launches</div>
-                    <ol>
-                        <li>Gate and up GEMM, SwiGLU in the fp32 epilogue</li>
-                        <li>Down GEMM, router weight and top-k sum in relaxed bf16 atomics</li>
-                    </ol>
-                </div>
-            </div>
-            <p>At 1,024 tokens and above, both kernels load expert weights through Hopper TMA. The atomic sum is not bitwise deterministic. Repeated runs differed by a few bf16 ulps, about 700× under the tolerance, and greedy decode still matched stock token for token over 2,048 steps. Leave it off where batch-invariant mode matters.</p>
+            <p>Fusion removes intermediate memory traffic whose cost grows with token count, helping explain the larger prefill gain. Decode already streams expert weights at about 75% of peak high-bandwidth memory (HBM) bandwidth, which limits the remaining headroom.</p>
 
-            <h2>Inside vLLM</h2>
-            <p>Fixed batches, three H100 allocations, three timed rounds each, CUDA graphs on. This is the model and the in-process scheduler. It is not an HTTP server, a queue, or a tail-latency result. About half the relative layer gain was still there: 1.216× became 1.116×, and 1.037× became 1.020×.</p>
+            <p>After integration into vLLM, prefill throughput improves by 11.6%, mixed-workload throughput by 2.7%, and decode by about 2%. The engine evaluation uses fixed batches across three separate H100 allocations, with three timed rounds per allocation and CUDA graphs enabled. It includes model execution and the in-process scheduler. We do not measure HTTP serving, asynchronous arrivals, or tail latency.</p>
             <table>
                 <thead>
-                    <tr><th>Workload</th><th class="num">Stock</th><th class="num">This kernel</th><th class="num">Gain</th></tr>
+                    <tr><th>Workload</th><th class="num">Stock</th><th class="num">firstkernel</th><th class="num">Throughput ratio</th></tr>
                 </thead>
                 <tbody>
                     <tr><td>Decode, 64 × 128 in, 256 out</td><td class="num">4,548 tok/s</td><td class="num">4,637 tok/s</td><td class="num">1.020×</td></tr>
@@ -333,35 +331,66 @@ python3 harness/bench.py --candidate kernels/mine.py \
                 </tbody>
             </table>
 
-            <h2>Why the bench refuses a number</h2>
-            <p>Each of these looked like a larger win than the kernel. The harness exists so the next person does not have to rediscover them.</p>
+            <p class="note">Workloads list batch size × input tokens per request, followed by output tokens per request. Throughput counts output tokens per second.</p>
+
+            <h2>Measurement checks</h2>
+
+            <p>The harness checks numerical agreement against an independent fp32 implementation before reporting a timing. It also checks output shape and dtype, sensitivity to changed inputs, storage aliasing, and a latency lower bound derived from mandatory HBM traffic. Candidate and reference run on identical inputs inside the same process.</p>
+
+            <p>Development, validation, and final token-count sets are fixed before optimization. Agents see development measurements, while candidate selection uses validation results withheld from them. The validation mix favors prefill because the 64-token decode case belongs to the development set. We retain that split and report decode separately in the final layer and engine evaluations.</p>
+
+            <p>Earlier measurements expose three ways to report an apparent speedup without improving the kernel. The harness and tuning procedure account for each.</p>
             <div class="cases">
                 <input type="radio" name="case" id="c1" checked>
                 <input type="radio" name="case" id="c2">
                 <input type="radio" name="case" id="c3">
                 <div class="tabs">
-                    <label for="c1">A 2× cliff</label>
-                    <label for="c2">A lucky tuner</label>
-                    <label for="c3">52 microseconds</label>
+                    <label for="c1">Timing instability</label>
+                    <label for="c2">Tuning noise</label>
+                    <label for="c3">Dispatch overhead</label>
                 </div>
                 <div class="panel p1">
-                    <p class="num">16 tokens measured 0.630 ms. The same config later measured 0.280 ms.</p>
-                    <p>Thirty-two tokens went from 0.719 ms to 0.325 ms. The interquartile range at 32 tokens was 0.306 ms against a 0.719 ms median. Another job was on the node, and Sherlock will not lock the clocks for an unprivileged user. Timing now spans three fixed routing draws and is marked unstable when the repetitions disagree.</p>
+                    <p class="num">At 16 tokens, the same configuration measures 0.630 ms in one run and 0.280 ms in another.</p>
+                    <p>At 32 tokens, the median changes from 0.719 ms to 0.325 ms. Another job shares the node, and the benchmark lacks permission to lock GPU clocks. The revised timing procedure uses three fixed routing draws and marks results unstable when variation exceeds the protocol's limits.</p>
                 </div>
                 <div class="panel p2">
-                    <p class="num">A one-stage search overstated itself at 15 of 15 shapes.</p>
-                    <p>The tuner kept the fastest of a noisy set of trials. The search that ships ranks candidates, then remeasures the finalists before choosing. The table that survived was 1.015×, and every kernel after that was compared with it.</p>
+                    <p class="num">A single-stage tuning search overstates its gain at all 15 tested shapes.</p>
+                    <p>Selecting the fastest noisy trial rewards favorable noise along with good launch parameters. The revised search ranks configurations, then remeasures the finalists before choosing. Its resulting table improves weighted layer performance by 1.015× and becomes the reference for kernel changes.</p>
                 </div>
                 <div class="panel p3">
-                    <p class="num">An unchanged copy of vLLM looked 1.13× faster.</p>
-                    <p>The gap was about 52 microseconds at every token count from 1 to 16,384. That is deleted dispatch, not faster math. Kernel numbers are paired inside the same scaffold. A claim about vLLM is made only after the kernel is installed back into it.</p>
+                    <p class="num">An unchanged vLLM implementation measures 1.13× faster in the benchmark scaffold.</p>
+                    <p>The scaffold bypasses dispatch and workspace logic, saving about 52 microseconds across token counts from 1 to 16,384 without changing the kernel. We exclude that difference by comparing candidates within the same scaffold, then evaluating the selected implementation inside vLLM.</p>
                 </div>
             </div>
+
+            <h2>Numerical behavior and scope</h2>
+
+            <p>The selected kernel passes 41 adversarial checks. Its atomic summation can apply additions in different orders, so outputs are not bitwise deterministic. Repeated runs differ by a few bf16 units in the last place, about 700 times smaller than the numerical tolerance. Integrated greedy decode matches stock vLLM token for token over 2,048 steps. Use the stock path when batch-invariant output is required.</p>
+
+            <p>The measurements cover one model, one GPU architecture, and vLLM 0.28.0 with unquantized bf16 weights and SwiGLU activation. The integration uses a runtime patch. We do not compare coding agents with human kernel engineers or test whether the measured gains transfer to other models.</p>
+
+            <h2>Installation and reuse</h2>
+
+            <p>From the <a href="https://github.com/sonnetx/firstkernel">repository</a>, install the package and run its self-test on your GPU.</p>
+<pre>pip install -e .
+python -m firstkernel.selftest</pre>
+            <p>Install the patch before constructing the vLLM engine. Keep the worker in the same process so it receives the patch. Quantized paths, LoRA, and expert remapping use the stock implementation.</p>
+<pre>import os
+os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
+import vllm, firstkernel
+firstkernel.install()
+llm = vllm.LLM(model="Qwen/Qwen3-30B-A3B")</pre>
+            <p>The implementation lives in <code>firstkernel/kernel.py</code>, with the three optimization mechanisms in separate functions. To benchmark a modified version, expose <code>moe(hidden_states, w1, w2, topk_weights, topk_ids)</code> and compare it with the tuned reference.</p>
+<pre>cp firstkernel/kernel.py my_kernel.py
+printf 'from my_kernel import moe\n' > kernels/mine.py
+python3 harness/bench.py --candidate kernels/mine.py \
+    --compare kernels/standalone.py --set dev</pre>
+            <p>The bundled launch table targets 128 experts of width 768. For another expert shape, retune with <code>src/tune_moe.py</code> and point <code>FK_MOE_CONFIG</code> at the resulting table. Other shapes use the heuristic until retuned.</p>
 
             <p class="links">
                 <a href="https://github.com/sonnetx/firstkernel">Code</a>
                 <a href="https://github.com/sonnetx/firstkernel/blob/main/harness/README.md">Harness contract</a>
-                <a href="https://github.com/sonnetx/firstkernel/blob/main/docs/article.md">Longer note</a>
+                <a href="https://github.com/sonnetx/firstkernel/blob/main/docs/article.md">Full study</a>
                 <a href="https://github.com/sonnetx/firstkernel/blob/main/PROTOCOL.md">Protocol</a>
             </p>
         </main>

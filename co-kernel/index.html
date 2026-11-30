@@ -5,10 +5,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Does your kernel still win when the GPU is shared? - Sonnet Xu</title>
-    <meta name="description" content="A harness that checks whether a kernel ranking survives a noisy neighbor. On one H100, a 24% lead became a 10% loss.">
-    <meta property="og:title" content="Does your kernel still win when the GPU is shared?">
-    <meta property="og:description" content="co-kernel measures a kernel alone and next to a neighbor you control. On one H100, the isolated winner lost.">
+    <title>Kernel rankings on a shared GPU - Sonnet Xu</title>
+    <meta name="description" content="co-kernel compares GPU kernels in isolation and under controlled contention. On one H100, two matrix-vector kernels reverse order when they share the device.">
+    <meta property="og:title" content="Kernel rankings on a shared GPU">
+    <meta property="og:description" content="Two matrix-vector kernels reverse order under a synthetic neighbor on one H100. co-kernel measures how contention changes the choice of kernel.">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://sonnetx.github.io/co-kernel/">
     <meta property="og:image" content="https://sonnetx.github.io/photos/projects/co-kernel-slope.png">
@@ -168,15 +168,15 @@
 
     <div class="container">
         <main>
-            <h1 class="page-title">Does your kernel still win when the GPU is shared?</h1>
+            <h1 class="page-title">Kernel rankings on a shared GPU</h1>
 
-            <p>Inference stacks pick a kernel by timing it on an empty GPU. The GPU it then runs on is often shared with another tenant, another phase, or another job. co-kernel measures the same candidates alone and next to a neighbor you control, and reports when the ranking flips.</p>
+            <p>A kernel benchmark usually asks which implementation runs fastest on an otherwise idle GPU. If the GPU will also run another workload, the choice depends on how each candidate responds to contention. co-kernel measures candidates both alone and alongside a controlled concurrent workload, called a neighbor, then checks whether the fastest candidate changes.</p>
 
-            <p>On one H100 at Stanford's Sherlock cluster, it flipped. Two agent-written kernels for the same matrix-vector multiply traded places. Alone, a 512-thread scalar kernel took 66.6 microseconds and a 256-thread vectorized kernel took 82.4, a 24% lead for the scalar kernel. A neighbor holding 127 registers per thread, about half the register file, stretched those times to 143 and 131 microseconds. The kernel you would have shipped was 10% slower.</p>
+            <p>On one H100 in Stanford's Sherlock cluster, two agent-generated kernels for the same matrix-vector multiplication reverse order. The scalar kernel takes 66.6 microseconds alone, compared with 82.4 for the vectorized kernel. With a synthetic neighbor occupying about half the register file on each streaming multiprocessor, their latencies rise to 143.0 and 130.5 microseconds. Selecting by isolated latency chooses a kernel that runs about 10% slower under this neighbor.</p>
 
             <figure>
-                <img src="/photos/projects/co-kernel-slope.png" width="1600" height="900" alt="Slope chart. Alone, the 512-thread scalar kernel takes 66.6 microseconds and the 256-thread vectorized kernel takes 82.4. Shared, they take 143.0 and 130.5, so the lines cross.">
-                <figcaption>Median latency in microseconds. The lines cross because the two kernels slow down by different factors. The neighbor is synthetic, one block per multiprocessor spinning on register-resident arithmetic.</figcaption>
+                <img src="/photos/projects/co-kernel-slope.png" width="1600" height="900" alt="Latency comparison. The scalar kernel is faster alone at 66.6 versus 82.4 microseconds, but slower with the synthetic neighbor at 143.0 versus 130.5 microseconds.">
+                <figcaption>Median latency in microseconds, alone and with the synthetic register-consuming neighbor.</figcaption>
             </figure>
 
             <table>
@@ -204,36 +204,41 @@
                 </tbody>
             </table>
 
-            <h2>Why the faster kernel lost</h2>
+            <h2>Relative slowdown and kernel ranking</h2>
 
-            <p>The scalar kernel launches 512 threads per block and loads one float at a time. The vectorized kernel launches 256 threads and loads 16 bytes at a time through the read-only path. On an empty GPU the wider launch wins, because a matrix-vector row is limited by how fast it can be read.</p>
+            <p>The scalar kernel slows by 2.15&times;, while the vectorized kernel slows by 1.58&times;. The ratio of their slowdowns is about 1.36, which exceeds the scalar kernel's isolated speed advantage of 82.4 / 66.6 = 1.24. The difference is enough to reverse their order. Equal proportional slowdowns would preserve the ranking, however large those slowdowns were.</p>
 
-            <p>An H100 has 65,536 registers per multiprocessor. The neighbor in this run held 127 registers on each of 256 threads, about 32,500 registers, and left about 33,000. A 512-thread block can reside only if each of its threads needs fewer than 64 of those. A 256-thread block can use up to 129. The shorter block still fits. The longer one gets squeezed, and it slows by 2.15&times; while the other slows by 1.58&times;.</p>
+            <p>The scalar version launches 512 threads per block and loads one float at a time. The vectorized version launches 256 threads per block and loads 16 bytes at a time through the read-only path. Their different resource requirements make the pair more informative than two nearly identical implementations. An earlier run that selected the two fastest candidates per task found no ranking reversals.</p>
 
-            <p>A ranking flips only when the isolated winner is also the more fragile one, by more than its lead. Here the fragility ratio is 2.15 / 1.58 = 1.36, and the isolated margin is 82.4 / 66.6 = 1.24. Slowing both kernels by the same amount leaves the order alone. That is why a neighbor that makes everything uniformly worse is not the failure mode to worry about, and why picking the two fastest near-duplicate kernels never produced a flip in an earlier run.</p>
+            <h2>Register pressure</h2>
 
-            <h2>Use it on your kernels</h2>
+            <p>The neighbor runs one persistent block of 256 threads per multiprocessor, with 127 registers per thread. Its allocation occupies about 32,500 of the H100's 65,536 registers per multiprocessor. A candidate block can run alongside the neighbor only if its own resource requirements fit in the remaining capacity. At the same register count per thread, a 512-thread block needs twice as many registers as a 256-thread block.</p>
 
-            <p>The neighbor above is synthetic. It exists to hold one resource still while everything else stays put. The harness does not know what the neighbor is. A corpus is a directory of plain files, and a neighbor is a short interface you implement.</p>
+            <p>Reduced register capacity could therefore explain why the larger block loses more performance. The experiment does not isolate that mechanism, because the neighbor also changes instruction pressure and cache behavior. Register capacity alone also fails to explain two matrix-multiplication kernels in the same run. Neither completes an iteration within the watchdog budget, even at settings where the remaining registers appear sufficient.</p>
 
-            <pre>corpus/&lt;slug&gt;/
-  kernel.cu    a torch extension exposing forward()
-  ref.py       Model, get_inputs, get_init_inputs
-  meta.json    level and task_id, so candidates for one problem rank together</pre>
+            <h2>Scope of the result</h2>
 
-            <p>Point the sweep at that directory. Each candidate is checked for correctness in the measuring process, timed alone, then timed again at each neighbor level. The result file records the latency summary, the fragility, and whether the isolated winner is still the winner.</p>
+            <p>The ranking reversal comes from one run on one H100 with a synthetic neighbor. The run demonstrates that selecting a kernel in isolation can give a different answer from selecting under contention. We do not measure how often rankings reverse under real workloads or how much each candidate slows its neighbor. We also do not compare software sharing with hardware partitioning. The <a href="https://github.com/sonnetx/co-kernel/blob/main/results/day_one_report.md">full report</a> includes the other tasks and the measurement limitations.</p>
+
+            <h2>Run the comparison</h2>
+
+            <p>The harness verifies each candidate against its reference before timing it alone and at each neighbor setting. It records latency distributions, the ratio of shared to isolated latency, and changes in the winning candidate. Measurements that complete no iterations receive a separate status rather than a latency estimate.</p>
+
+            <p>From the <a href="https://github.com/sonnetx/co-kernel">repository</a>, install PyTorch for your CUDA toolkit, then prepare the example corpus. The commands below use CUDA 12.4. The quick run checks the installation, and the full sweep collects measurements.</p>
 
             <pre>pip install torch --index-url https://download.pytorch.org/whl/cu124
 pip install -e '.[corpus,clocks]'
-./scripts/run_local.sh --quick</pre>
+python scripts/prepare_corpus.py --out corpus
+./scripts/run_local.sh --quick
+./scripts/run_local.sh</pre>
 
-            <p>To measure against a real neighbor, a decode loop or another tenant, implement <code>CoRunner</code> in <code>cokernel/corunner.py</code>. <code>start</code> returns only once that neighbor is in steady state. <code>stop</code> has to work from another thread, because a starved candidate leaves the main thread blocked inside a CUDA synchronize. The same interface is how you swap the synthetic register sweep for shared memory, or for a workload of your own.</p>
+            <p>To compare your own implementations, supply a corpus containing CUDA source, a PyTorch reference, and metadata that groups candidates for the same task. The <a href="https://github.com/sonnetx/co-kernel/blob/main/docs/CORPUS.md">corpus guide</a> specifies the format.</p>
 
-            <p>This pair was measured once, on one H100. The register-headroom account fits it, and it does not fit every kernel in the same run: two matmul kernels made no progress even when the leftover registers should have held them. The harness is the way to check a kernel you might actually ship, against a neighbor you might actually have.</p>
+            <p>The <code>CoRunner</code> interface also accepts a neighbor of your own, such as a decode loop. Its <code>start</code> method must wait for steady state, and <code>stop</code> must work from another thread so a stalled candidate cannot prevent shutdown. The <a href="https://github.com/sonnetx/co-kernel/blob/main/docs/EXTENDING.md">extension guide</a> covers custom neighbors and resource sweeps.</p>
 
             <p class="links">
                 <a href="https://github.com/sonnetx/co-kernel" target="_blank">Code</a>
-                <a href="https://github.com/sonnetx/co-kernel/blob/main/results/day_one_report.md" target="_blank">Full note</a>
+                <a href="https://github.com/sonnetx/co-kernel/blob/main/results/day_one_report.md" target="_blank">Full report</a>
             </p>
         </main>
 
