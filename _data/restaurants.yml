@@ -50,6 +50,7 @@ places:
   status: been
   area: Palo Alto
   cuisine: Turkish
+  visited: 2026-11-26
   note: It was okay.
   lat: 37.427102
   lng: -122.144448
@@ -59,10 +60,11 @@ places:
   status: been
   area: Oakland
   cuisine: Pizza
+  visited: 2026-11-28
   note: The deep dish was okay.
-  lat: 37.846282
-  lng: -122.252177
-  url: https://www.google.com/maps/search/?api=1&query=Zachary%27s+Chicago+Pizza+5801+College+Ave+Oakland+CA
-  address: 5801 College Ave, Oakland, CA 94618
+  lat: 37.818419
+  lng: -122.24522
+  url: https://www.google.com/maps/search/?api=1&query=Zachary%27s+Chicago+Pizza+3917+Grand+Ave+Oakland+CA
+  address: 3917 Grand Ave, Oakland, CA 94610
 
 ignored: []
