@@ -2,7 +2,7 @@
 layout: about
 title: About
 # Hovering over "reading" below shows books from _data/reading.yml. Other hover notes use
-# _includes/note.html, as on "brunch".
+# _includes/note.html, as on "brunch", which also links to the Restaurants page.
 ---
 
 I'm Sonnet, an undergraduate at Stanford studying computer science (AI track) and math, advised by [Sanmi Koyejo](https://cs.stanford.edu/~sanmi/) at the Stanford AI Lab. My research spans LLM evaluation and safety with the [Daneshjou Lab](https://daneshjoulab.com) and ML systems.
@@ -16,4 +16,4 @@ Some fun tangents during my time here have been:
 
 Around campus, I've also been part of Grad Crew, Alumni Reunion, New Student Orientation, Civic Disagreement, and Structured Liberal Education.
 
-I grew up in Michigan. In my free time, you can find me {% include reading.html text="reading" %} (I particularly love short stories and memoirs), or eating {% include note.html text="brunch" note="I haven't found any good places in the Bay, and I would love recommendations." %} (I keep a list of [restaurants](restaurants.html)). I also love building community and [hosting events](community.html). I'm always open to connecting — feel free to [reach out](contact.html).
+I grew up in Michigan. In my free time, you can find me {% include reading.html text="reading" %} (I particularly love short stories and memoirs), or eating {% include note.html text="brunch" note="I haven't found any good places in the Bay, and I would love recommendations." href="/restaurants.html" link="A few places I've tried" %}. I also love building community and [hosting events](community.html). I'm always open to connecting — feel free to [reach out](contact.html).

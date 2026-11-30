@@ -1,2 +1,2 @@
-{%- comment -%} Keep this file free of a trailing newline, or a space shows up before punctuation that follows the word. {%- endcomment -%}
-<span class="hover-note" tabindex="0">{{ include.text }}<span class="hover-note-card" role="tooltip">{{ include.note }}</span></span>
+{%- comment -%} Keep this file free of a trailing newline, or a space shows up before punctuation that follows the word. Pass href and link to end the card with a link. {%- endcomment -%}
+<span class="hover-note" tabindex="0">{{ include.text }}<span class="hover-note-card"{% unless include.href %} role="tooltip"{% endunless %}>{{ include.note }}{% if include.href %}<a class="note-more" href="{{ include.href }}">{{ include.link }} &rarr;</a>{% endif %}</span></span>
