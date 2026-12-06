@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="noindex" name="robots"/>
+<title>The libtpu SDC checker - Sonnet Xu</title>
+<meta content="Coverage, instruction placement, and measured runtime of libtpu's silent data corruption checker across MaxText training workloads on TPU v5e." name="description"/>
+<link href="https://cdn.jsdelivr.net/npm/remixicon@4/fonts/remixicon.css" rel="stylesheet"/>
+<style>
+        :root {
+            --text-color: #333;
+            --muted-color: #777;
+            --link-color: #0066cc;
+            --border-color: #e0e0e0;
+            --orig-fill: #eef3fb;
+            --orig-line: #9db5da;
+            --added-fill: #fbf0e6;
+            --added-line: #e3b48a;
+            --max-width: 760px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 18px;
+            line-height: 1.8;
+            color: var(--text-color);
+            background: #fff;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: var(--max-width);
+            margin: 0 auto;
+        }
+
+        .page-title {
+            font-size: 36px;
+            font-weight: normal;
+            line-height: 1.25;
+            margin-bottom: 10px;
+        }
+
+        .byline {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 14px;
+            color: var(--muted-color);
+            margin-bottom: 28px;
+        }
+
+        h2 {
+            font-size: 24px;
+            font-weight: normal;
+            margin: 36px 0 14px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        p {
+            margin-bottom: 18px;
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        a:hover {
+            border-bottom-color: var(--link-color);
+        }
+
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 15px;
+            white-space: nowrap;
+        }
+
+        pre code {
+            font-size: inherit;
+            white-space: pre;
+        }
+
+        pre {
+            margin: 8px 0 20px;
+            padding: 14px 16px;
+            overflow-x: auto;
+            background: #f7f7f7;
+            border-radius: 8px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 13.5px;
+            line-height: 1.55;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            margin: 8px 0 22px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        th, td {
+            text-align: left;
+            vertical-align: top;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            font-weight: 500;
+            color: #666;
+        }
+
+        table.flags td code {
+            display: block;
+            white-space: normal;
+            font-size: 13.5px;
+        }
+
+        table.flags td code + code {
+            margin-top: 8px;
+        }
+
+        table.flags td:first-child {
+            white-space: nowrap;
+        }
+
+        td.num, th.num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        th.num {
+            white-space: normal;
+        }
+
+        .caption, figcaption {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--muted-color);
+            margin-top: 6px;
+        }
+
+        figure {
+            margin: 8px 0 24px;
+        }
+
+        figure img {
+            width: 100%;
+            height: auto;
+            display: block;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: #fff;
+        }
+
+
+        h3 {
+            font-size: 18px;
+            font-weight: normal;
+            margin: 26px 0 10px;
+            line-height: 1.5;
+        }
+
+        h3 code, code.flag, code.wrap {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        code.flag .nw {
+            white-space: nowrap;
+        }
+
+        h3 code {
+            font-size: 16px;
+            background: #f4f6fa;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        /* Checker modes diagram */
+        .modes {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin: 8px 0 8px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 14px;
+            line-height: 1.45;
+        }
+
+        .mode {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px 16px 12px;
+        }
+
+        .mode-name {
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .pair {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .op {
+            flex: 1;
+            text-align: center;
+            padding: 8px 6px;
+            border-radius: 4px;
+            border: 1px solid var(--orig-line);
+            background: var(--orig-fill);
+        }
+
+        .op.added {
+            border-color: var(--added-line);
+            background: var(--added-fill);
+        }
+
+        .pair i {
+            color: #888;
+            font-size: 18px;
+        }
+
+        .mode-how {
+            margin-bottom: 8px;
+        }
+
+        .mode-fault {
+            font-size: 13px;
+            color: #666;
+        }
+
+        /* Pilot timeline */
+        .timeline {
+            position: relative;
+            height: 92px;
+            margin: 8px 0 6px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 13px;
+            line-height: 1.3;
+        }
+
+        .timeline .axis {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 46px;
+            border-top: 2px solid #bbb;
+        }
+
+        .timeline .mark {
+            position: absolute;
+            top: 0;
+            transform: translateX(-50%);
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .timeline .mark .label {
+            display: block;
+            height: 38px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .timeline .mark .tick {
+            display: block;
+            width: 2px;
+            height: 14px;
+            margin: 1px auto 0;
+            background: #888;
+        }
+
+        .timeline .mark .step {
+            display: block;
+            color: var(--muted-color);
+        }
+
+        .timeline .fault .label { color: #c0612b; }
+        .timeline .assess .label { color: #2a5d9f; }
+
+        .references {
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .references li {
+            margin-bottom: 10px;
+        }
+
+        ol, ul {
+            margin: 0 0 18px 24px;
+        }
+
+        footer {
+            margin-top: 80px;
+            padding-top: 40px;
+            border-top: 1px solid var(--border-color);
+            text-align: center;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 14px;
+            color: var(--muted-color);
+        }
+
+        @media (max-width: 640px) {
+            body { font-size: 17px; padding: 28px 16px; }
+            .page-title { font-size: 30px; }
+            .modes { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+<article>
+<h1 class="page-title">The libtpu SDC checker</h1>
+<p class="byline">Draft, December 7, 2026</p>
+<p>Google's closed-source TPU library, libtpu, includes a checker for silent data corruption (SDC). Silent data corruption means a wrong result that raises no error. The checker looks for errors by repeating computation or inspecting output buffers.</p>
+<p>Across nine MaxText workloads, the default checker repeats operations that account for 29% to 93% of step time. I calculate that share from profiles collected without the checker. Eight models also compile with both matrix multiply and vector duplication enabled. In those builds, the compiler copies 49% to 100% of the matrix multiply instructions. DeepSeek 3 tiny compiles with matrix multiply duplication only after I exclude two attention operations. Enabling vector duplication still causes its compile to fail.</p>
+<p>The compiled programs show which operations receive checks and where the repeated instructions execute. Separate TPU runs measure the effect on training time. I have not yet injected errors to test whether the checker reports them, so the coverage numbers do not measure a fault-detection rate.</p>
+<h2>Checker modes</h2>
+<p>The default checker mode repeats an operation and compares checksums of the two outputs. XLA represents each operation in its high-level program as an HLO. Instruction duplication adds checks inside the compiled kernel for an HLO. The compiler inserts copies of selected matrix multiply and vector instructions. The checker compares the results of each original instruction and its copy. A TPU v5e chip has one core with four matrix multiply units (MXUs).</p>
+<div aria-label="Diagram of the rerun and duplication modes" class="modes" role="figure">
+<div class="mode">
+<div class="mode-name">Rerun</div>
+<div class="pair">
+<div class="op">operation<br/>first pass</div>
+<i aria-hidden="true" class="ri-arrow-right-line"></i>
+<div class="op added">operation<br/>second pass</div>
+</div>
+<p class="mode-how">Both passes run on the same core. The checker compares their output checksums.</p>
+<p class="mode-fault">The rerun skips transfers and in-place updates that it cannot repeat.</p>
+</div>
+<div class="mode">
+<div class="mode-name">Duplication</div>
+<div class="pair">
+<div class="op">matmul<br/>MXU 0</div>
+<i aria-hidden="true" class="ri-arrow-left-right-line"></i>
+<div class="op added">matmul copy<br/>MXU 1</div>
+</div>
+<p class="mode-how">The original and copied matmul run on different MXUs. The checker compares their results.</p>
+<p class="mode-fault">Duplication reaches in-place kernels, but some matmuls still receive no copy.</p>
+</div>
+</div>
+<p class="caption">TPU v5e. Orange marks the extra computation. Matmul copies run on another MXU. Vector copies run on the vector unit.</p>
+<p>On v5e, the rerun uses the same MXUs for both passes, while duplication places each matmul copy on a different MXU. A permanent chip defect can cause errors on some executions and leave others unaffected. Either mode can detect an error if the two computations produce different results. If a defect produces the same wrong result on both rerun passes, their checksums agree. Duplication can expose the error when the defect affects only the original MXU. I do not evaluate faults in shared inputs here.</p>
+<p>The NaN/infinity and double-checksum modes inspect output buffers without repeating the computation. The first mode looks for NaN or infinity. The second compares checksums from two reads of the same buffer. Neither check identifies a finite wrong value that stays unchanged between reads.</p>
+<h2>Experimental setup</h2>
+<p>Most results use libtpu 0.0.42.1, JAX 0.10.2, and <a href="https://github.com/AI-Hypercomputer/maxtext">MaxText</a> 0.2.4. I compile the training programs on a CPU with TPU v5e-8 as the target. The compiler produces TPU instructions, even though no TPU executes them during compilation. I use separate hardware runs to measure runtime.</p>
+<p>I test base 1B and eight models that represent MaxText's decoder architectures. For each architecture, I choose the largest model that trains on a v5e-8. The eight models are base 4B, Qwen 2.5 1.5B, Qwen 3 4B, Gemma 2B, Gemma 2 2B, Gemma 3 4B, GPT-3 6B, and DeepSeek 3 tiny. The hardware measurements come from runs on Kaggle's TPU v5e-8.</p>
+<p>Google's <a href="https://github.com/google/ml-workload-debugging-wiki">ML workload debugging wiki</a> documents 15 checker flags. The libtpu 0.0.42.1 binary contains 65 flag names with <code>sdc</code> in them, but provides no help text for those flags. I test the flags by inspecting compiler logs and generated instructions. Where I infer a purpose from a name alone, I say so.</p>
+<h2>Rerun coverage</h2>
+<h3>Default rerun</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>enable_<wbr/>sdc_<wbr/>checker=true</code> enables the default rerun. The compiler adds a second pass inside each kernel that the checker can repeat. Each pass reloads the inputs and computes the output. The pass then writes the output to high-bandwidth memory (HBM) and reads the output buffer to compute an XOR checksum. The second pass compares its checksum with the first pass's checksum.</p>
+<p>The extra pass increases the code inside a kernel, so a rerun does not require two separate kernel launches. In base 1B, 172 of the 205 kernels contain more code with the checker enabled. Their median size is 1.26 times their size without the checker.</p>
+<p>The compiler skips asynchronous collectives and copies when adding reruns. It also skips in-place operations that overwrite inputs needed for the second pass. Another exclusion applies to continuation fusions. Compiler messages suggest that these fusions contain matrix multiplies scheduled to overlap an unfinished collective transfer. Pallas kernels receive reruns unless they write in place. Pallas is JAX's language for writing kernels.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Model</th><th class="num">Baseline time in checked HLOs</th><th class="num">FLOPs in checked HLOs</th><th class="num">Bundle count relative to off</th></tr>
+</thead>
+<tbody>
+<tr><td>DeepSeek 3 tiny</td><td class="num">93%</td><td class="num">76%</td><td class="num">1.18</td></tr>
+<tr><td>Qwen 2.5 1.5B</td><td class="num">53%</td><td class="num">79%</td><td class="num">1.12</td></tr>
+<tr><td>base 1B</td><td class="num">49%</td><td class="num">75%</td><td class="num">1.10</td></tr>
+<tr><td>base 4B</td><td class="num">45%</td><td class="num">73%</td><td class="num">1.11</td></tr>
+<tr><td>Gemma 2 2B</td><td class="num">45%</td><td class="num">55%</td><td class="num">1.09</td></tr>
+<tr><td>Gemma 2B</td><td class="num">42%</td><td class="num">55%</td><td class="num">1.10</td></tr>
+<tr><td>Qwen 3 4B</td><td class="num">39%</td><td class="num">48%</td><td class="num">1.11</td></tr>
+<tr><td>GPT-3 6B</td><td class="num">37%</td><td class="num">48%</td><td class="num">1.10</td></tr>
+<tr><td>Gemma 3 4B</td><td class="num">29%</td><td class="num">29%</td><td class="num">1.06</td></tr>
+</tbody>
+</table>
+<p class="caption">The time and FLOP shares come from matching compiler decisions to per-HLO profiles on Kaggle's v5e-8. Bundle ratios compare each build with the same model compiled without the checker.</p>
+</div>
+<p>The time column reports how much of the original step's runtime belongs to HLOs selected for a rerun. The FLOP column reports their share of floating-point operations. Neither column gives a hardware fault-detection rate. The last column counts very long instruction words (VLIW), called bundles. A bundle can issue instructions to several units at once. The bundle count measures compiled code size. To measure slowdown, I time training steps on a TPU.</p>
+<h3>Measured runtime</h3>
+<p>On Kaggle's v5e-8, the default rerun makes base 1B take 1.40 times as long per step and Gemma 2B take 1.46 times as long. Step time rises to 1.49 times baseline for Qwen 3 1.7B and 2.10 times baseline for DeepSeek 3 tiny. The runtime test uses Qwen 3 1.7B, while the compilation table uses Qwen 3 4B.</p>
+<p>Models that spend more time in checked operations generally have larger slowdowns. Some reruns appear to use time that training would otherwise spend waiting for transfers. In the base 1B and DeepSeek 3 tiny runs, the losses and final training state match the runs without the checker bit for bit.</p>
+<h3>Rerun count and error handling</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>repeat_<wbr/>count</code> sets the number of extra passes. A value of 2 runs each selected HLO three times. A value of 0 turns off the HLO rerun. If no other checker mode is enabled, libtpu then logs no checker decisions. To run duplication alone, I set the repeat count to 0 and leave the main checker flag enabled.</p>
+<p>My Kaggle runs use <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>halt_<wbr/>on_<wbr/>detection=false</code> to request that training continue after a mismatch. None of those runs logs a mismatch, so I have not observed whether training continues after detection. I have not confirmed the default value either.</p>
+<h2>Instruction duplication</h2>
+<h3>Matrix and vector copies</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>replicate_<wbr/>llo=true</code> tells the compiler to duplicate matrix multiply instructions. The wiki does not document the flag. The copies appear in libtpu's low-level instruction code (LLO) as <code>vmatmul</code> instructions tagged <code>(sdc-replica)</code>.</p>
+<p>In a small test kernel, the compiler places the original matmuls on MXUs 0 and 2 and their copies on MXUs 1 and 3. Without duplication, the kernel uses all four MXUs for the original computation. I also match 57,616 copies to original instructions in base 1B's training step by finding instructions that read the same source register. Every matched copy runs on a different MXU from its original.</p>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>duplicate_<wbr/>vpu_<wbr/>instructions=true</code> adds copies of vector instructions, but only when matrix multiply duplication is also enabled. The vector flag alone adds no copies. The settings below enable both kinds of duplication and turn off the HLO rerun.</p>
+<pre><code>export LIBTPU_INIT_ARGS="--xla_tpu_enable_sdc_checker=true \
+  --xla_tpu_sdc_check_repeat_count=0 \
+  --xla_tpu_sdc_replicate_llo=true \
+  --xla_tpu_sdc_duplicate_vpu_instructions=true"</code></pre>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Model</th><th class="num">Matmul instructions copied</th><th class="num">Bundle count with duplication</th><th class="num">Bundle count with both modes</th></tr>
+</thead>
+<tbody>
+<tr><td>GPT-3 6B</td><td class="num">100%</td><td class="num">1.56</td><td class="num">1.66</td></tr>
+<tr><td>base 4B</td><td class="num">96%</td><td class="num">1.66</td><td class="num">1.77</td></tr>
+<tr><td>Gemma 3 4B</td><td class="num">87%</td><td class="num">1.51</td><td class="num">1.57</td></tr>
+<tr><td>Gemma 2 2B</td><td class="num">74%</td><td class="num">1.58</td><td class="num">1.67</td></tr>
+<tr><td>Qwen 3 4B</td><td class="num">71%</td><td class="num">1.51</td><td class="num">1.62</td></tr>
+<tr><td>Gemma 2B</td><td class="num">68%</td><td class="num">1.60</td><td class="num">1.70</td></tr>
+<tr><td>base 1B</td><td class="num">62%</td><td class="num">1.50</td><td class="num">1.60</td></tr>
+<tr><td>Qwen 2.5 1.5B</td><td class="num">49%</td><td class="num">1.60</td><td class="num">1.72</td></tr>
+<tr><td>DeepSeek 3 tiny</td><td class="num">aborts</td><td class="num">aborts</td><td class="num">aborts</td></tr>
+</tbody>
+</table>
+<p class="caption">Matmul and vector duplication. The copied share is the number of tagged matmul copies divided by the number of original matmul instructions in the same build. Bundle ratios use builds without the checker as the baseline.</p>
+</div>
+<p>In the eight models that compile with both duplication flags, the compiler copies at least one matmul in every kernel that contains matmuls. Some kernels still contain many matmuls without copies. In base 1B, eight kernels contain all 31,232 uncopied matmul instructions. Seven of those kernels duplicate one matmul in five. The remaining kernel duplicates one in three. Four of the eight kernels are continuation fusions.</p>
+<p>My earlier estimate counted all FLOPs in any kernel that received copies and put base 1B's coverage at 99.9%. That calculation also counted matmuls that the compiler had not copied. The instruction counts show that a kernel can contain both copied and uncopied matmuls.</p>
+<p>On Kaggle's v5e-8, base 1B takes 2.21 times as long per step with the rerun and duplication enabled together. I have not timed duplication alone. In the compiled program, adding vector duplication reduces the number of matmul copies from 59,160 to 51,736. I have not determined why enabling vector copies reduces the matmul copy count.</p>
+<h3>DeepSeek compilation failures</h3>
+<p>Enabling matmul duplication causes the DeepSeek 3 tiny compile to fail on two attention operations, <code>bitcast_add_fusion.53</code> and <code>fusion.2029</code>. The compiler aborts in <code>code_generator.cc</code> with <code class="wrap">Check failed: sdc_id_offset &gt;= 0</code>. After I exclude both operations, the program compiles with matmul duplication and contains 71,683 copied instructions.</p>
+<p>Enabling vector duplication causes further failures even with those two operations excluded. With the rerun enabled, the compiler fails on <code>fusion.1217</code>. With the rerun disabled, it fails on <code>fusion.1219</code>. Every operation that causes one of these failures reads input from an asynchronous copy or collective. The section on name filters explains how to exclude operations.</p>
+<h3>Duplication ratio</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>duplicate_<wbr/>mxu_<wbr/>matmul_<wbr/>ratio</code> controls how many matmul instructions the compiler copies. In base 1B, the default setting produces copies for 62% of matmul instructions. Setting the ratio to 0.5 reduces that share to 33%, and setting it to 0.25 reduces the share to 17%. The ratio therefore scales duplication without specifying the fraction of all matmuls that receive copies.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Ratio setting</th><th class="num">Matmul instructions copied</th><th class="num">Bundle count relative to off</th></tr>
+</thead>
+<tbody>
+<tr><td>default</td><td class="num">62%</td><td class="num">1.50</td></tr>
+<tr><td>0.5</td><td class="num">33%</td><td class="num">1.36</td></tr>
+<tr><td>0.25</td><td class="num">17%</td><td class="num">1.22</td></tr>
+</tbody>
+</table>
+<p class="caption">Base 1B with matmul and vector duplication enabled and the HLO rerun disabled. Runtime at these ratio settings has not yet been measured.</p>
+</div>
+<p>I also test <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>duplicate_<wbr/>mxu_<wbr/>instructions</code>, <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>inject_<wbr/>mxu_<wbr/>sequences</code>, and <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>extra_<wbr/>llo_<wbr/>replica_<wbr/>count</code>. None adds copies when <code>sdc_replicate_llo</code> is disabled. Enabling <code>sdc_duplicate_mxu_instructions</code> together with the vector flag also adds no copies in small test programs if <code>sdc_replicate_llo</code> is disabled. I have not established how <code>sdc_inject_mxu_sequences</code> or <code>sdc_extra_llo_replica_count</code> changes duplication when <code>sdc_replicate_llo</code> is enabled.</p>
+<h2>Buffer checks and checksum settings</h2>
+<h3>SipHash checksum</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>checksum_<wbr/>algo=siphash13</code> replaces the XOR checksum with SipHash-1-3. The compiler selects the same HLOs for reruns but emits more bundles. Across the nine models, the SipHash builds contain 1.18 to 1.42 times as many bundles as the builds without the checker. The default XOR builds contain 1.06 to 1.18 times as many. For base 1B, the ratio rises from 1.10 with XOR to 1.24 with SipHash. I have not measured how SipHash changes runtime or error detection.</p>
+<h3>Repeated buffer checksums</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>double_<wbr/>check_<wbr/>checksums=true</code> computes each buffer's checksum twice. With the HLO repeat count at 0, libtpu logs a <code>double-checksum</code> decision for every HLO. The decisions include asynchronous and in-place operations that the rerun skips.</p>
+<p>The double-checksum mode reads a buffer twice without repeating the computation that produced its contents. If a value changes between the two reads, the checksums can differ. If the buffer already contains a wrong value and that value stays unchanged, the checksums can agree. I have not tested the mode's detection behavior on hardware.</p>
+<h3>NaN and infinity checks</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>enable_<wbr/>nan_<wbr/>checking=true</code> checks outputs for NaN and infinity. With the HLO repeat count at 0, libtpu logs a <code>nan/inf</code> decision for every HLO, including the operations that the rerun skips. The mode does not repeat computation or identify finite wrong values.</p>
+<p>libtpu prints warnings when <code class="flag">--xla_<wbr/>tpu_<wbr/>detect_<wbr/>nan</code>, <code class="flag">--xla_<wbr/>tpu_<wbr/>detect_<wbr/>inf</code>, <code class="flag">--xla_<wbr/>tpu_<wbr/>detect_<wbr/>special_<wbr/>fp</code>, or <code class="flag">--xla_<wbr/>tpu_<wbr/>poison_<wbr/>padding</code> is used without the checker. The warnings say that those flags require the checker to be enabled.</p>
+<h3>Input checks</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>inputs=true</code> compiles in small test programs and leaves the set of checked HLOs unchanged. The name suggests that the flag adds input checks, but I have not identified the comparisons that it adds.</p>
+<p>The wiki documents <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>input_<wbr/>identical</code> instead. That name does not appear in libtpu 0.0.42.1 or 0.0.52. Both versions reject unknown flags, so the documented name cannot be used with either version.</p>
+<h2>Coverage and operation selection</h2>
+<h3>Buffer aliasing</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>disable_<wbr/>aliasing_<wbr/>extra_<wbr/>filter=*</code> allows the compiler to rerun some operations that would otherwise overwrite their inputs. In a test kernel, the compiler first copies both inputs into on-chip memory. For base 1B, the flag allows reruns for 21 of the 39 previously skipped in-place HLOs. Those additions raise the share of step time covered from 49% to 59%. The checker still skips dynamic-update-slice, scatter, and in-place Pallas kernels.</p>
+<p>With the aliasing flag enabled, base 1B, base 4B, and Qwen 2.5 1.5B compile successfully. Five models fail in <code>lowering_util.cc</code> with an unsupported source memory space error. Those models are Qwen 3 4B, Gemma 2B, Gemma 2 2B, Gemma 3 4B, and DeepSeek 3 tiny. GPT-3 6B fails because the compiled program needs 16.21 GB of HBM and only 15.75 GB is available.</p>
+<h3>Ordered name filters</h3>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>extra_<wbr/>filter</code> selects HLOs by name for both reruns and duplication. The flag takes regular expressions separated by semicolons. Prefixing a rule with <code>-</code> excludes matching HLOs, while <code>+</code> includes them. The compiler uses the first rule that matches an HLO. If no rule matches, the compiler excludes the HLO.</p>
+<p>The filter below excludes the two DeepSeek attention operations and includes all other HLOs that the selected checker mode can instrument.</p>
+<pre><code>--xla_tpu_sdc_checker_extra_filter='-bitcast_add_fusion.53;-fusion.2029;+.*'</code></pre>
+<p>Without the final <code>+.*</code>, every HLO that fails to match an exclusion rule would also be excluded. For example, <code>-a</code> alone checks nothing. Reversing the order causes a different problem. In <code>.*;-a</code>, the first rule includes every HLO, so the compiler never reaches the exclusion. An inclusion rule does not override restrictions that prevent a checker mode from handling an operation.</p>
+<p>In libtpu 0.0.52, a framework can exclude an HLO by setting its frontend attribute <code>xla_tpu_skip_sdc</code>. The flag <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>ignore_<wbr/>skip_<wbr/>frontend_<wbr/>attribute</code> tells libtpu to ignore that attribute. The JAX and MaxText versions used in this study do not set the attribute.</p>
+<h3>Custom calls and kernel sharing</h3>
+<p>Enabling <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>enable_<wbr/>tpu_<wbr/>custom_<wbr/>calls=true</code> does not change which HLOs receive reruns in these models. The compiler already adds reruns to their Pallas kernels unless those kernels write in place.</p>
+<p><code class="flag">--xla_<wbr/>jf_<wbr/>hlo_<wbr/>deduplication_<wbr/>all_<wbr/>unique=true</code> gives each HLO its own compiled kernel. Without the flag, identical HLOs can share a kernel. The flag does not change which HLOs receive checks, but a mismatch can then identify one HLO rather than a group that shares a kernel.</p>
+<h2>Other execution scopes</h2>
+<h3>Core swapping on v5p</h3>
+<p>TPU v5p has two cores per chip, and libtpu splits each kernel between them. With <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>alternate_<wbr/>megacore_<wbr/>cores</code> enabled, the cores exchange work for the second pass. Each core repeats the half that the other core computed on the first pass. Each half therefore executes once on each core.</p>
+<p>The compiled v5p programs show that libtpu enables core swapping by default. The flag has no effect on v5e because a v5e chip has only one core. I have not tested whether the swap detects faults on v5p hardware.</p>
+<h3>Whole-program rerun</h3>
+<p>Newer libtpu versions contain <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>whole_<wbr/>program_<wbr/>rerun=true</code>. With libtpu 0.0.50.1, the flag compiles and produces checksum traces. The checker logs decisions only for program parameters. The name and logs suggest that the mode checks a rerun of the whole program, but I have not verified the execution sequence on hardware. I also have not tested whether the mode covers transfers that the HLO rerun skips.</p>
+<h2>Compiler inspection and detection tests</h2>
+<h3>Decision logs and emitted instructions</h3>
+<p>The settings below produce detailed checker logs and dump the final low-level instructions during compilation. Replace <code>&lt;checker flags&gt;</code> with the flags for the mode under test.</p>
+<pre><code>export TPU_STDERR_LOG_LEVEL=0 TPU_MIN_LOG_LEVEL=0
+export TPU_VMODULE='llo_sdc_checker*=3,llo_sequence_sdc_checker=3,sdc_checker*=3'
+export LIBTPU_INIT_ARGS="&lt;checker flags&gt; --xla_jf_dump_to=llo \
+  --xla_jf_dump_llo_text=true --xla_jf_dump_llo_pass_label_regex=final"</code></pre>
+<p>For each HLO, libtpu logs whether the selected checker mode instruments the operation. When the compiler skips an operation, the log also gives a reason.</p>
+<pre><code>HLO is instrumented (HLO rerun) :: &lt;name&gt;
+HLO is NOT instrumented (HLO rerun) :: &lt;reason&gt; :: &lt;name&gt;</code></pre>
+<p>I count duplication instructions by their <code>(sdc-replica)</code> tags in the final LLO. I also inspect messages in the binary to help interpret the logs. Two messages associated with continuation fusions are <q>skipped hlo consumed by continuation</q> and <q>because the collective is enabled for continuation fusion</q>. Those messages support the connection between continuation fusions and collectives, but do not establish the full execution behavior.</p>
+<h3>Built-in test hooks</h3>
+<p>The name <code class="flag">--xla_<wbr/>tpu_<wbr/>impure_<wbr/>sdc_<wbr/>checker_<wbr/>inject_<wbr/>output_<wbr/>mismatch_<wbr/>filter</code> suggests that the flag forces an output mismatch in a selected HLO. The name <code class="flag">--xla_<wbr/>tpu_<wbr/>impure_<wbr/>sdc_<wbr/>checker_<wbr/>inject_<wbr/>corrupt_<wbr/>checksum_<wbr/>filter</code> suggests checksum corruption. The name <code class="flag">--xla_<wbr/>tpu_<wbr/>test_<wbr/>only_<wbr/>corrupt_<wbr/>received_<wbr/>data_<wbr/>in_<wbr/>reduce</code> suggests corruption of data received in an all-reduce. I have not tested those interpretations on hardware.</p>
+<p>No run so far has logged a mismatch. The successful compiles show that libtpu can generate the checks, and the training runs show that the tested settings execute without reporting an error. I still need to test which injected errors cause the checker to report a mismatch.</p>
+<h2>Flag reference</h2>
+<div class="table-wrap">
+<table class="flags">
+<thead>
+<tr><th>Flag</th><th>Effect</th><th>Evidence</th></tr>
+</thead>
+<tbody>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>enable_<wbr/>sdc_<wbr/>checker</code></td><td>Enables the default HLO rerun</td><td>Compiler decisions and emitted code; TPU timing</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>repeat_<wbr/>count</code></td><td>Sets extra rerun passes. Zero disables the rerun</td><td>Compiled behavior</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>checksum_<wbr/>algo</code></td><td>Selects the checksum. SipHash preserves HLO coverage and adds bundles</td><td>Compiled behavior; runtime pending</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>double_<wbr/>check_<wbr/>checksums</code></td><td>Adds repeated buffer checksums without recomputing results</td><td>Compiled behavior; detection untested</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>enable_<wbr/>nan_<wbr/>checking</code></td><td>Adds NaN and infinity checks, including to HLOs the rerun skips</td><td>Compiled behavior; detection untested</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>disable_<wbr/>aliasing_<wbr/>extra_<wbr/>filter</code></td><td>Makes some in-place HLOs eligible. Six of nine models fail to compile</td><td>Compiled behavior</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>replicate_<wbr/>llo</code></td><td>Duplicates matmul instructions on another MXU</td><td>Compiled copies and placement; combined-mode TPU timing</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>duplicate_<wbr/>vpu_<wbr/>instructions</code></td><td>Duplicates vector instructions when matmul duplication is enabled</td><td>Compiled copies; combined-mode TPU timing</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>duplicate_<wbr/>mxu_<wbr/>matmul_<wbr/>ratio</code></td><td>Changes how many matmul instructions get copies</td><td>Compiled behavior; runtime pending</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>extra_<wbr/>filter</code></td><td>Includes or excludes HLOs by ordered name-matching rules</td><td>Compiled behavior</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>alternate_<wbr/>megacore_<wbr/>cores</code></td><td>Swaps kernel halves between v5p cores on the second pass</td><td>Compiled behavior; enabled by default in tested v5p builds</td></tr>
+<tr><td><code class="flag"><span class="nw">--xla_</span><wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>whole_<wbr/>program_<wbr/>rerun</code></td><td>Suggests a whole-program rerun in newer libtpu</td><td>Compiles and emits checksum traces; execution unverified</td></tr>
+<tr><td>Test hooks</td><td>Names suggest forced mismatches and corruption</td><td>Flag names only; hardware tests pending</td></tr>
+</tbody>
+</table>
+<p class="caption">Most compiles target v5e-8 with libtpu 0.0.42.1. The core-swap test targets v5p, and the whole-program test uses libtpu 0.0.50.1. Runtime measurements use Kaggle's v5e-8. Detection tests with injected errors are pending.</p>
+</div>
+<h2>References</h2>
+<ol class="references">
+<li>Google. <a href="https://github.com/google/ml-workload-debugging-wiki">ML workload debugging wiki</a>, playbook on data non-determinism and SDC triage. GitHub, 2026.</li>
+<li>Google. <a href="https://github.com/AI-Hypercomputer/maxtext">MaxText</a>. GitHub, version 0.2.4.</li>
+</ol>
+</article>
+<footer>
+<p>© 2026 Sonnet Xu. All rights reserved.</p>
+</footer>
+</div>
+</body>
+</html>
