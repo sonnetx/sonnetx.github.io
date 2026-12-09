@@ -1,0 +1,253 @@
+---
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <script src="/theme.js"></script>
+    <title>Floating-point nondeterminism and silent data corruption - Sonnet Xu</title>
+    <meta name="description" content="Floating-point nondeterminism gets most of the attention in ML, but silent data corruption from faulty chips hits large training jobs every few days and mostly goes unseen.">
+    <meta property="og:title" content="Floating-point nondeterminism and silent data corruption">
+    <meta property="og:description" content="Floating-point nondeterminism gets most of the attention in ML, but silent data corruption from faulty chips hits large training jobs every few days and mostly goes unseen.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://sonnetx.github.io/blog/silent-data-corruption/">
+    <meta name="twitter:card" content="summary">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
+    <link rel="stylesheet" href="/theme.css">
+    <link rel="stylesheet" href="/sidebar.css">
+    <style>
+        :root {
+            --max-width: 760px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 18px;
+            line-height: 1.8;
+            color: var(--text-color);
+            background: var(--bg);
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: var(--max-width);
+            margin: 0 auto;
+        }
+
+        .back {
+            display: inline-block;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 14px;
+            margin-bottom: 18px;
+        }
+
+        .page-title {
+            font-size: 36px;
+            font-weight: normal;
+            line-height: 1.25;
+            margin-bottom: 10px;
+        }
+
+        .byline {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 14px;
+            color: var(--text-dim);
+            margin-bottom: 28px;
+        }
+
+        h2 {
+            font-size: 24px;
+            font-weight: normal;
+            margin: 36px 0 14px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        p {
+            margin-bottom: 18px;
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        a:hover {
+            border-bottom-color: var(--link-color);
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            margin: 8px 0 22px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        th, td {
+            text-align: left;
+            vertical-align: top;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        ol {
+            margin: 0 0 18px 24px;
+        }
+
+        .references {
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .references li {
+            margin-bottom: 10px;
+        }
+
+        footer {
+            margin-top: 80px;
+            padding-top: 40px;
+            border-top: 1px solid var(--border-color);
+            text-align: center;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 14px;
+            color: var(--text-faint);
+        }
+
+        @media (max-width: 640px) {
+            body { font-size: 17px; padding: 28px 16px; }
+            .page-title { font-size: 30px; }
+        }
+    </style>
+</head>
+<body>
+    {% include sidebar.html active="blog" %}
+
+    <div class="container">
+        <article>
+            <a class="back" href="/blog/"><i class="ri-arrow-left-line" aria-hidden="true"></i> Blog</a>
+            <h1 class="page-title">Floating-point nondeterminism and silent data corruption</h1>
+            <p class="byline">December 2026</p>
+
+            <p>Recently, I've been interested in silent data corruption (SDC), where a faulty chip computes a wrong value and raises no error. I've been running <a href="/blog/tpu-sdc-checker/">libtpu's SDC checker</a> on TPU training jobs, and the more I read about SDC, the larger a source of nondeterminism it looks.</p>
+            <p>ByteDance measured about one corruption per 1.9 million GPU-hours of production LLM training. A 10,000-GPU job therefore meets one about every eight days, and 15 of the 18 corruptions they confirmed left no visible trace in the run. The job keeps going on bad numbers, and the model it produces can differ from the one healthy hardware would have trained.</p>
+            <p>Floating-point nondeterminism, the other way hardware changes results, gets far more attention in ML, and a lot of hard work has gone into it. Teams have built batch-invariant kernels for LLM inference and moved RL training to FP16 or FP32 to keep the sampler and trainer in agreement. Most of the work on SDC instead sits in systems and hardware venues like HotOS, SOSP, OSDI and SC, and in the reliability sections of frontier training reports.</p>
+            <p>This post gives an overview of both and makes the case that ML researchers should talk about SDC as much as they talk about floating point.</p>
+
+            <h2>Floating-point nondeterminism</h2>
+            <p>GPUs add numbers in an order that depends on batch size, GPU count and kernel choice. Floating-point addition is not associative, so the order changes the answer, even though every order is valid under the floating-point standard and the hardware is healthy.</p>
+            <p><a href="https://arxiv.org/abs/2506.09501">Yuan et al. (2025)</a> found that DeepSeek-R1-Distill-Qwen-7B varied by up to 9% in accuracy under bf16 greedy decoding when they changed only GPU count, GPU type and batch size. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">He and Thinking Machines Lab (2025)</a> sampled Qwen3-235B 1,000 times at temperature zero and got 80 distinct completions. Inference servers batch requests according to load, and most kernels give slightly different numbers for the same request at different batch sizes.</p>
+            <p>In RL, the gap between the inference engine that samples rollouts and the engine that trains on them has stalled real runs. The <a href="https://arxiv.org/abs/2506.13585">MiniMax-M1 report (2025)</a> describes reward that could not grow until the team raised the output head to FP32. <a href="https://arxiv.org/abs/2510.26788">Qi et al. (2025)</a> saw GRPO training collapse under BF16 while the same runs in FP16 trained stably.</p>
+            <p>Thinking Machines' batch-invariant kernels fix the serving case, making all 1,000 completions identical at a cost of 42 seconds instead of 26 on a Qwen3-8B benchmark. Higher precision in FP16 or FP32 closes most of the RL gap.</p>
+
+            <h2>Silent data corruption</h2>
+            <p>SDC comes from defective chips that compute wrong values without raising an error. <a href="https://research.google/pubs/cores-that-dont-count/">Hochschild et al. (2021)</a> at Google call such a CPU core mercurial. One of theirs miscomputed AES in a self-inverting way, so only that same core could decrypt what it had encrypted.</p>
+            <p>Every operator that has tested its fleet has found SDC, at rates between a few per ten thousand chips and about one per thousand.</p>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Source</th>
+                            <th>Hardware</th>
+                            <th>Population</th>
+                            <th>Reported rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><a href="https://research.google/pubs/cores-that-dont-count/">Hochschild et al. (2021)</a>, Google</td>
+                            <td>CPU cores</td>
+                            <td>Google's fleet</td>
+                            <td>A few faulty cores per several thousand machines</td>
+                        </tr>
+                        <tr>
+                            <td><a href="https://arxiv.org/abs/2203.08989">Dixit et al. (2022)</a>, Meta</td>
+                            <td>CPUs and other silicon</td>
+                            <td>Millions of devices</td>
+                            <td>About 1 in 1,000 devices</td>
+                        </tr>
+                        <tr>
+                            <td><a href="https://yangwang83.github.io/papers/sosp2023-Wang.pdf">Wang et al. (2023)</a>, Alibaba</td>
+                            <td>CPUs</td>
+                            <td>Over 1 million processors tested over 32 months</td>
+                            <td>3.61 per 10,000 CPUs</td>
+                        </tr>
+                        <tr>
+                            <td><a href="https://arxiv.org/abs/2312.11805">Gemini report (2023)</a>, Google</td>
+                            <td>TPUs</td>
+                            <td>Gemini pretraining</td>
+                            <td>One SDC event every week or two</td>
+                        </tr>
+                        <tr>
+                            <td><a href="https://arxiv.org/abs/2407.21783">Llama 3 report (2024)</a>, Meta</td>
+                            <td>H100 GPUs</td>
+                            <td>Up to 16,384 GPUs over 54 days</td>
+                            <td>6 job interruptions</td>
+                        </tr>
+                        <tr>
+                            <td><a href="https://www.usenix.org/conference/osdi26/presentation/lei">Lei et al. (2026)</a>, ByteDance</td>
+                            <td>GPUs</td>
+                            <td>35 million GPU-hours on jobs of about 10,000 GPUs</td>
+                            <td>18 incidents on 13 faulty GPUs</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>The ByteDance numbers come from AEGIS, an online detector that ran across 35 million GPU-hours of production training. Only 3 of the 18 incidents it confirmed showed up as a visible failure such as a NaN loss.</p>
+
+            <h2>Why SDC matters for ML</h2>
+            <p>SDC grows with the size of the job, and no kernel or precision change removes it. At ByteDance's rate a 100,000-GPU job would meet a corruption about every 19 hours. Floating-point variance, by contrast, keeps shrinking as teams adopt batch-invariant kernels and higher precision.</p>
+            <p>The checks that ML teams already run rarely catch it. <a href="https://www.usenix.org/conference/osdi26/presentation/zheng">Zheng et al. (2026)</a> report that synthetic stress tests, the standard screen, miss over 60% of defective GPUs in ByteDance's experience. Many of the GPUs they studied developed the fault with age, so a chip that passed acceptance testing can still go bad in service.</p>
+            <p>When a corruption does show up, it looks like a software bug. Zheng et al. write that engineers "often invest days or weeks" isolating pipeline components to chase these anomalies, and identify the hardware only after ruling out every software cause.</p>
+            <p>SDC can also change the model itself while the run looks healthy. <a href="https://aclanthology.org/2025.acl-long.996/">Ma et al. (2025)</a> trained on nodes pulled from production as unhealthy and found that per-step errors were usually small but sometimes sent the model to a different optimum over a full run. In fault-injection experiments on GPT-2 pretraining, <a href="https://arxiv.org/abs/2604.10390">Tyagi et al. (2026)</a> saw 57% to 76% of corrupted runs finish within 1% of baseline perplexity, so most of them look normal by the usual measure.</p>
+            <p>A run like that passes every reliability check, yet a second team on healthy hardware cannot reproduce the model it trained. I have not found a study that checks whether such runs end up with different benchmark scores.</p>
+            <p>The deterministic kernels built for floating-point reproducibility also make SDC easier to catch, because SDC researchers find bad chips by replaying a computation and looking for the first value that differs. ByteDance's SDCHunter replays a training step on a suspect group of GPUs and a healthy group and compares every intermediate tensor. It cut ByteDance's diagnosis time from several days to under an hour.</p>
+            <p>Training reports can count the SDC incidents they caught and say how they caught them, as the Llama 3 and Gemini reports do in their infrastructure sections. Logging the node ID for every training and evaluation job lets a later SDC finding be traced to the results it touched. Rerunning a headline evaluation on a second machine shows whether a small difference survives a change of hardware.</p>
+
+            <h2>References</h2>
+            <ol class="references">
+                <li>Dixit, H. D., Boyle, L., Vunnam, G., Pendharkar, S., Beadon, M., and Sankar, S. <a href="https://arxiv.org/abs/2203.08989">Detecting Silent Data Corruptions in the Wild</a>. arXiv:2203.08989, 2022.</li>
+                <li>Gemini Team, Google. <a href="https://arxiv.org/abs/2312.11805">Gemini: A Family of Highly Capable Multimodal Models</a>. arXiv:2312.11805, 2023.</li>
+                <li>He, H., and Thinking Machines Lab. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">Defeating Nondeterminism in LLM Inference</a>. Thinking Machines Lab blog, September 2025.</li>
+                <li>Hochschild, P. H., Turner, P., Mogul, J. C., Govindaraju, R., Ranganathan, P., Culler, D. E., and Vahdat, A. <a href="https://research.google/pubs/cores-that-dont-count/">Cores That Don't Count</a>. HotOS 2021.</li>
+                <li>Lei, K., Zheng, L., et al. <a href="https://www.usenix.org/conference/osdi26/presentation/lei">Safeguarding LLM Training at Scale: Online SDC Detection and Insights from 35 Million GPU Hours</a>. OSDI 2026.</li>
+                <li>Llama Team, AI @ Meta. <a href="https://arxiv.org/abs/2407.21783">The Llama 3 Herd of Models</a>. arXiv:2407.21783, 2024.</li>
+                <li>Ma, J. J., Pei, H., Lausen, L., and Karypis, G. <a href="https://aclanthology.org/2025.acl-long.996/">Understanding Silent Data Corruption in LLM Training</a>. ACL 2025.</li>
+                <li>MiniMax. <a href="https://arxiv.org/abs/2506.13585">MiniMax-M1: Scaling Test-Time Compute Efficiently with Lightning Attention</a>. arXiv:2506.13585, 2025.</li>
+                <li>Qi, P., Liu, Z., Zhou, X., Pang, T., Du, C., Lee, W. S., and Lin, M. <a href="https://arxiv.org/abs/2510.26788">Defeating the Training-Inference Mismatch via FP16</a>. arXiv:2510.26788, 2025.</li>
+                <li>Tyagi, A., Hukerikar, S., Saxena, N., Huang, Y., Shirvani, P., Tung, C.-H., and Zhu, Y. <a href="https://arxiv.org/abs/2604.10390">LLM-PRISM: Characterizing Silent Data Corruption from Permanent GPU Faults in LLM Training</a>. SC 2026.</li>
+                <li>Wang, S., Zhang, G., Wei, J., Wang, Y., Wu, J., and Luo, Q. <a href="https://yangwang83.github.io/papers/sosp2023-Wang.pdf">Understanding Silent Data Corruptions in a Large Production CPU Population</a>. SOSP 2023.</li>
+                <li>Yuan, J., et al. <a href="https://arxiv.org/abs/2506.09501">Understanding and Mitigating Numerical Sources of Nondeterminism in LLM Inference</a>. NeurIPS 2025.</li>
+                <li>Zheng, W., et al. <a href="https://www.usenix.org/conference/osdi26/presentation/zheng">SDCs in the Wild: Characterizing and Diagnosing SDC-Defective GPUs in Production LLM Training</a>. OSDI 2026.</li>
+            </ol>
+        
+        </article>
+
+        <footer>
+            <p>&copy; 2026 Sonnet Xu. All rights reserved.</p>
+        </footer>
+    </div>
+    <script data-goatcounter="https://sonnetx.goatcounter.com/count"
+            async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
