@@ -5,14 +5,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>Sonnet Xu</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/sidebar.css">
     <style>
         :root {
-            --text-color: #333;
-            --link-color: #0066cc;
-            --border-color: #e0e0e0;
             --max-width: 760px;
         }
 
@@ -27,7 +26,7 @@
             font-size: 18px;
             line-height: 1.6;
             color: var(--text-color);
-            background: #fff;
+            background: var(--bg);
             padding: 40px 20px;
         }
 
@@ -72,7 +71,7 @@
 
         .research-authors {
             font-size: 15px;
-            color: #666;
+            color: var(--text-muted);
             margin-bottom: 4px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             line-height: 1.5;
@@ -80,7 +79,7 @@
 
         .research-venue {
             font-size: 14px;
-            color: #999;
+            color: var(--text-faint);
             margin-bottom: 10px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
@@ -137,7 +136,7 @@
         }
 
         .highlight-date {
-            color: #999;
+            color: var(--text-faint);
             font-size: 14px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             margin-right: 10px;
@@ -175,7 +174,7 @@
         }
 
         .news-list li.news-featured {
-            background: #fff8e1;
+            background: var(--highlight-bg);
             border-radius: 6px;
             padding: 13px 15px;
             margin: 0 -15px 16px;
@@ -202,7 +201,7 @@
         .celebrate {
             display: inline-block;
             transform-origin: 70% 70%;
-            color: #d99a00;
+            color: var(--highlight-ink);
         }
 
         .news-featured:hover .celebrate {
@@ -228,7 +227,7 @@
             padding-top: 40px;
             border-top: 1px solid var(--border-color);
             text-align: center;
-            color: #999;
+            color: var(--text-faint);
             font-size: 14px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }

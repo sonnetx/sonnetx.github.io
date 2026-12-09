@@ -1,0 +1,71 @@
+/* Colors shared by every page. Each page links this before sidebar.css and its own styles,
+   and uses these variables instead of literal colors. The dark values apply whenever the
+   device is set to dark mode, so the site follows the system setting with no toggle.
+   Pages with their own palette (Community, Restaurants) redefine theirs in their own
+   prefers-color-scheme block. */
+
+:root {
+    color-scheme: light dark;
+
+    --bg: #fff;
+    --text-color: #333;
+    --text-strong: #444;
+    --text-soft: #555;
+    --text-muted: #666;
+    --text-dim: #777;
+    --text-quiet: #888;
+    --text-faint: #999;
+    --link-color: #0066cc;
+    --border-color: #e0e0e0;
+
+    /* Code blocks, picture frames and other quiet panels. */
+    --surface: #f7f7f7;
+    /* Hover background for sidebar tabs. */
+    --surface-hover: #f4f4f4;
+    /* Callouts and the light blue behind selected tabs. */
+    --tint: #f4f7fb;
+    --accent-soft: #eef4fb;
+    --accent-border: #b9cfe8;
+    --accent-shadow: rgba(0, 102, 204, 0.1);
+
+    /* Hover notes and other floating cards. */
+    --popup-bg: #fff;
+    --popup-shadow: rgba(0, 0, 0, 0.08);
+
+    /* Featured news item and its star. */
+    --highlight-bg: #fff8e1;
+    --highlight-ink: #d99a00;
+
+    /* White-background figures (matplotlib plots) dim a little in dark mode. */
+    --figure-filter: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #161618;
+        --text-color: #dadada;
+        --text-strong: #cdcdcd;
+        --text-soft: #bcbcbc;
+        --text-muted: #a6a6a6;
+        --text-dim: #969696;
+        --text-quiet: #8e8e8e;
+        --text-faint: #868686;
+        --link-color: #6cb2ff;
+        --border-color: #313135;
+
+        --surface: #1f1f22;
+        --surface-hover: #242428;
+        --tint: #1b2029;
+        --accent-soft: #1a2635;
+        --accent-border: #36577c;
+        --accent-shadow: rgba(0, 0, 0, 0.45);
+
+        --popup-bg: #232327;
+        --popup-shadow: rgba(0, 0, 0, 0.5);
+
+        --highlight-bg: #29241a;
+        --highlight-ink: #e8b339;
+
+        --figure-filter: brightness(0.88);
+    }
+}

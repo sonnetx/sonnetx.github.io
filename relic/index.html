@@ -5,15 +5,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>RELIC - Sonnet Xu</title>
     <meta name="description" content="RELIC measures whether coding agents implement the language a reference manual specifies or the language their pretraining taught them, using generated counterfactual variants of B.">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/sidebar.css">
     <style>
         :root {
-            --text-color: #333;
-            --link-color: #0066cc;
-            --border-color: #e0e0e0;
             --max-width: 760px;
         }
 
@@ -28,7 +27,7 @@
             font-size: 18px;
             line-height: 1.7;
             color: var(--text-color);
-            background: #fff;
+            background: var(--bg);
             padding: 40px 20px;
         }
 
@@ -47,7 +46,7 @@
         .dek {
             font-size: 20px;
             line-height: 1.45;
-            color: #444;
+            color: var(--text-strong);
             margin-bottom: 14px;
         }
 
@@ -55,7 +54,7 @@
             margin-bottom: 28px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             font-size: 14px;
-            color: #999;
+            color: var(--text-faint);
         }
 
         .meta a {
@@ -101,7 +100,8 @@
             height: auto;
             border: 1px solid var(--border-color);
             border-radius: 8px;
-            background: #f4f7fb;
+            background: var(--tint);
+            filter: var(--figure-filter);
         }
 
         figcaption {
@@ -109,14 +109,14 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             font-size: 14px;
             line-height: 1.45;
-            color: #888;
+            color: var(--text-quiet);
         }
 
         .refs {
             margin: 0 0 18px 22px;
             font-size: 15px;
             line-height: 1.55;
-            color: #555;
+            color: var(--text-soft);
         }
 
         .refs li {
@@ -128,7 +128,7 @@
             padding-top: 40px;
             border-top: 1px solid var(--border-color);
             text-align: center;
-            color: #999;
+            color: var(--text-faint);
             font-size: 14px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }

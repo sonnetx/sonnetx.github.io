@@ -1,19 +1,22 @@
 /* Site skin for the Preference-First demo. index.html loads this after the demo's own styles,
-   so these rules restyle the demo to match the rest of the site: a white page, Georgia text,
-   #0066cc for links and selected states, thin grey rules, no shadows, and the shared sidebar.
-   The page stays light even when the system is in dark mode, like every other page here. */
+   so these rules restyle the demo to match the rest of the site with Georgia text, the site's
+   link blue for links and selected states, thin grey rules, no shadows, and the shared sidebar.
+   The colors come from /theme.css, so the page follows the device's light or dark setting like
+   every other page. The data-theme="light" attribute on <html> keeps the demo's own dark palette
+   switched off, and the dark block below takes its place. */
 
 :root {
-    color-scheme: light;
-    --ground: #fff;
-    --surface: #fff;
+    color-scheme: light dark;
+    --ground: var(--bg);
+    --surface: var(--bg);
     --panel: #fafafa;
-    --ink: #333;
-    --muted: #666;
-    --rule: #e0e0e0;
+    --ink: var(--text-color);
+    --muted: var(--text-muted);
+    --rule: var(--border-color);
     --rule-soft: #eee;
-    --accent: #0066cc;
+    --accent: var(--link-color);
     --accent-ink: #fff;
+    /* The demo and theme.css share this name, so it takes a literal value here. */
     --accent-soft: #eef4fb;
     --warn: #9a5b12;
     --warn-soft: #fbf4ea;
@@ -21,6 +24,22 @@
     --display: Georgia, 'Times New Roman', serif;
     --body: Georgia, 'Times New Roman', serif;
     --ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+/* Option colors and tints for dark mode, taken from the demo's own dark palette. */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --panel: #1c1c1f;
+        --rule-soft: #2a2a2e;
+        --accent-ink: #0d1520;
+        --accent-soft: #1a2635;
+        --warn: #e0a458;
+        --warn-soft: #2e261b;
+        --opt-0: #3a8fc0;
+        --opt-1: #cc7a2a;
+        --opt-2: #9070d0;
+        --opt-3: #5fb57e;
+    }
 }
 
 body {
@@ -56,7 +75,7 @@ header.top {
 header.top .meta {
     font-size: 16px;
     line-height: 1.7;
-    color: #555;
+    color: var(--text-soft);
 }
 
 /* Sections sit flat on the page under a ruled heading instead of in shadowed boxes. */
@@ -189,7 +208,7 @@ summary {
     padding: 8px 10px;
     border: 1px solid var(--rule);
     border-radius: 6px;
-    background: #fff;
+    background: var(--bg);
     font-family: var(--ui);
     font-size: 14px;
 }

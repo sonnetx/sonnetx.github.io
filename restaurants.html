@@ -1,14 +1,18 @@
 ---
 ---
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>Restaurants - Sonnet Xu</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/sidebar.css">
     <style>
+        /* The page keeps its own warm palette. The dark versions of these colors sit in the
+           prefers-color-scheme block at the end of this style sheet. */
         :root {
             --paper: #fbf8f1;
             --sidebar-bg: var(--paper);
@@ -16,6 +20,22 @@
             --ink-soft: #7a6f63;
             --line: rgba(63, 58, 52, 0.13);
             --accent: #b5523b;
+            /* Text on a background of --ink, as on the selected view and pressed chips. */
+            --on-ink: #fff;
+            --on-ink-soft: rgba(255, 255, 255, 0.7);
+            /* Photo frames, the photo placeholder and the search field. */
+            --frame: #fffdf8;
+            --placeholder: #efe9dc;
+            --field: #fff;
+            --glass: rgba(255, 255, 255, 0.7);
+            --chip-bg: rgba(255, 255, 255, 0.75);
+            --status-bg: rgba(255, 255, 255, 0.6);
+            /* Shadows use --shade, and note edges and hover tints use --edge. */
+            --shade: 63, 58, 52;
+            --edge: 63, 58, 52;
+            /* Map backdrop, the glow behind area names, and the ring around pins. */
+            --map-bg: #f2efe8;
+            --halo: #fff;
             --max-width: 1120px;
             --serif: Georgia, 'Times New Roman', serif;
             --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -114,10 +134,10 @@
             flex: none;
             margin-right: 22px;
             border: 0;
-            background: #fffdf8;
+            background: var(--frame);
             padding: 8px 8px 2px;
             border-radius: 3px;
-            box-shadow: 0 1px 2px rgba(63, 58, 52, 0.1), 0 8px 20px -8px rgba(63, 58, 52, 0.3);
+            box-shadow: 0 1px 2px rgba(var(--shade), 0.1), 0 8px 20px -8px rgba(var(--shade), 0.3);
             transform: rotate(var(--tilt));
             transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
             cursor: zoom-in;
@@ -139,7 +159,7 @@
             max-width: 220px;
             object-fit: cover;
             border-radius: 2px;
-            background: #efe9dc;
+            background: var(--placeholder);
         }
 
         .snap span {
@@ -171,7 +191,7 @@
             padding: 3px;
             border: 1px solid var(--line);
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.7);
+            background: var(--glass);
         }
 
         .views button {
@@ -194,7 +214,7 @@
 
         .views button[aria-selected="true"] {
             background: var(--ink);
-            color: #fff;
+            color: var(--on-ink);
         }
 
         .views i {
@@ -209,7 +229,7 @@
             padding: 7px 14px;
             border: 1px solid var(--line);
             border-radius: 999px;
-            background: #fff;
+            background: var(--field);
             color: var(--ink-soft);
         }
 
@@ -260,7 +280,7 @@
             padding: 5px 12px;
             border: 1px solid var(--line);
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.75);
+            background: var(--chip-bg);
             font: 13.5px var(--sans);
             line-height: 1.3;
             color: var(--ink);
@@ -275,7 +295,7 @@
         .chip[aria-pressed="true"] {
             background: var(--ink);
             border-color: var(--ink);
-            color: #fff;
+            color: var(--on-ink);
         }
 
         .chip .swatch {
@@ -292,7 +312,7 @@
         }
 
         .chip[aria-pressed="true"] .n {
-            color: rgba(255, 255, 255, 0.7);
+            color: var(--on-ink-soft);
         }
 
         .chip.quiet {
@@ -326,16 +346,16 @@
 
         .note {
             position: relative;
-            border: 1px solid rgba(63, 58, 52, 0.09);
+            border: 1px solid rgba(var(--edge), 0.09);
             border-radius: 12px;
             background: var(--note);
-            box-shadow: 0 1px 2px rgba(63, 58, 52, 0.07);
+            box-shadow: 0 1px 2px rgba(var(--shade), 0.07);
             transition: box-shadow 0.2s, transform 0.2s;
         }
 
         .note:hover {
             transform: translateY(-2px);
-            box-shadow: 0 2px 4px rgba(63, 58, 52, 0.08), 0 12px 26px -12px rgba(63, 58, 52, 0.4);
+            box-shadow: 0 2px 4px rgba(var(--shade), 0.08), 0 12px 26px -12px rgba(var(--shade), 0.4);
         }
 
         .note.flash {
@@ -358,7 +378,7 @@
             margin-bottom: 6px;
             padding: 1px 8px 1px 5px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.6);
+            background: var(--status-bg);
             font: 600 10.5px var(--sans);
             line-height: 1.8;
             letter-spacing: 0.06em;
@@ -451,7 +471,7 @@
         }
 
         .icon-btn:hover {
-            background: rgba(63, 58, 52, 0.09);
+            background: rgba(var(--edge), 0.09);
             color: var(--ink);
         }
 
@@ -469,10 +489,10 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
-            border: 4px solid #fffdf8;
+            border: 4px solid var(--frame);
             border-radius: 6px;
-            background: #efe9dc;
-            box-shadow: 0 1px 3px rgba(63, 58, 52, 0.18);
+            background: var(--placeholder);
+            box-shadow: 0 1px 3px rgba(var(--shade), 0.18);
             transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--r, 0deg));
             transition: transform 0.55s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.35s;
             cursor: zoom-in;
@@ -548,10 +568,10 @@
             position: absolute;
             inset: 0;
             z-index: calc(10 - var(--i));
-            border: 1px solid rgba(63, 58, 52, 0.12);
+            border: 1px solid rgba(var(--edge), 0.12);
             border-radius: 12px;
             background: var(--note);
-            box-shadow: 0 1px 2px rgba(63, 58, 52, 0.1);
+            box-shadow: 0 1px 2px rgba(var(--shade), 0.1);
             transform: translate(calc(var(--i) * 3px), calc(var(--i) * 5px)) rotate(calc(var(--i) * var(--dir) * 1.5deg));
             transition: transform 0.4s cubic-bezier(0.34, 1.4, 0.64, 1);
         }
@@ -565,10 +585,10 @@
             position: relative;
             z-index: 11;
             padding: 0 0 14px;
-            border: 1px solid rgba(63, 58, 52, 0.12);
+            border: 1px solid rgba(var(--edge), 0.12);
             border-radius: 12px;
             background: var(--note);
-            box-shadow: 0 1px 2px rgba(63, 58, 52, 0.08);
+            box-shadow: 0 1px 2px rgba(var(--shade), 0.08);
             transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.64, 1);
         }
 
@@ -656,8 +676,8 @@
             height: clamp(380px, 68vh, 680px);
             border: 1px solid var(--line);
             border-radius: 14px;
-            background: #f2efe8;
-            box-shadow: 0 10px 30px -16px rgba(63, 58, 52, 0.4);
+            background: var(--map-bg);
+            box-shadow: 0 10px 30px -16px rgba(var(--shade), 0.4);
         }
 
         .map-legend {
@@ -681,11 +701,11 @@
 
         .key.been {
             background: var(--ink);
-            box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(63, 58, 52, 0.3);
+            box-shadow: 0 0 0 2px var(--halo), 0 0 0 3px rgba(var(--edge), 0.3);
         }
 
         .key.want {
-            background: #fff;
+            background: var(--halo);
             box-shadow: inset 0 0 0 2.5px var(--ink);
         }
 
@@ -704,7 +724,7 @@
             line-height: 1;
             white-space: nowrap;
             color: var(--ink);
-            text-shadow: 0 0 2px #fff, 0 0 5px #fff, 0 0 9px #fff, 0 0 14px #fff;
+            text-shadow: 0 0 2px var(--halo), 0 0 5px var(--halo), 0 0 9px var(--halo), 0 0 14px var(--halo);
             pointer-events: none;
         }
 
@@ -714,7 +734,7 @@
             border-radius: 999px;
             background: var(--ink);
             font: 700 12px var(--sans);
-            color: #fff;
+            color: var(--on-ink);
             text-shadow: none;
             vertical-align: 4px;
         }
@@ -751,7 +771,7 @@
             width: 100%;
             height: 128px;
             margin-bottom: 8px;
-            border: 3px solid #fffdf8;
+            border: 3px solid var(--frame);
             border-radius: 6px;
             object-fit: cover;
             cursor: zoom-in;
@@ -830,9 +850,9 @@
             display: block;
             max-width: min(90vw, 1100px);
             max-height: 78vh;
-            border: 8px solid #fffdf8;
+            border: 8px solid var(--frame);
             border-radius: 4px;
-            background: #fffdf8;
+            background: var(--frame);
         }
 
         .lightbox figcaption {
@@ -981,6 +1001,110 @@
                 transition: none;
             }
         }
+
+        /* Dark mode follows the device setting. The page turns into a night version of the
+           same paper, with deep note colors from DARK_PALETTE in the script below. */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --paper: #1b1915;
+                --ink: #ede6da;
+                --ink-soft: #b4a998;
+                --line: rgba(237, 230, 218, 0.15);
+                --accent: #e8907a;
+                --on-ink: #1b1915;
+                --on-ink-soft: rgba(27, 25, 21, 0.68);
+                --frame: #39342c;
+                --placeholder: #2c2822;
+                --field: #24211c;
+                --glass: rgba(36, 33, 28, 0.7);
+                --chip-bg: rgba(36, 33, 28, 0.75);
+                --status-bg: rgba(0, 0, 0, 0.24);
+                --shade: 0, 0, 0;
+                --edge: 255, 250, 240;
+                --map-bg: #1f1d1a;
+                --halo: #1b1915;
+            }
+
+            body {
+                background:
+                    radial-gradient(900px 500px at 0% 0%, rgba(250, 175, 168, 0.07), transparent 70%),
+                    radial-gradient(800px 520px at 100% 10%, rgba(255, 244, 176, 0.05), transparent 70%),
+                    radial-gradient(900px 600px at 50% 100%, rgba(185, 224, 214, 0.06), transparent 70%),
+                    var(--paper);
+            }
+
+            /* Shadows need more weight to show against a dark page. */
+            .note:hover {
+                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 26px -12px rgba(0, 0, 0, 0.8);
+            }
+
+            .snap {
+                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -8px rgba(0, 0, 0, 0.7);
+            }
+
+            /* The OpenStreetMap tiles turn dark first, and then take the same muting as in
+               light mode so the density layer and pins still carry the color. */
+            .leaflet-tile-pane {
+                filter: invert(1) hue-rotate(180deg) grayscale(0.85) sepia(0.12) brightness(0.82) contrast(0.92);
+            }
+
+            /* Leaflet's own style sheet loads after this one and paints its controls white, so
+               these rules name the map to win. */
+            #map .leaflet-popup-content-wrapper,
+            #map .leaflet-popup-tip {
+                background: var(--field);
+                color: var(--ink);
+                box-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+            }
+
+            #map a.leaflet-popup-close-button {
+                color: var(--ink-soft);
+            }
+
+            #map .pop-links a {
+                color: var(--ink);
+            }
+
+            #map .leaflet-tooltip {
+                background: var(--field);
+                border-color: var(--field);
+                color: var(--ink);
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+            }
+
+            #map .leaflet-tooltip-top::before {
+                border-top-color: var(--field);
+            }
+
+            #map .leaflet-bar {
+                border-color: var(--line);
+            }
+
+            #map .leaflet-bar a {
+                background: var(--field);
+                border-bottom-color: var(--line);
+                color: var(--ink);
+            }
+
+            #map .leaflet-bar a:hover,
+            #map .leaflet-bar a:focus {
+                background: #302c26;
+            }
+
+            #map .leaflet-bar a.leaflet-disabled {
+                background: var(--field);
+                color: #6f675c;
+            }
+
+            #map .leaflet-control-attribution {
+                background: rgba(27, 25, 21, 0.8);
+                color: var(--ink-soft);
+            }
+
+            #map .leaflet-control-attribution a {
+                color: var(--ink);
+            }
+        }
     </style>
 </head>
 <body>
@@ -1069,9 +1193,27 @@
             blossom: ['#f8e0d9', '#a65a4c'],
             clay: ['#ebe4d3', '#7a6a44'],
         };
+        // The same colors at night, with a deep note background and a light tone for text,
+        // pins and rings. The page switches between the two with the device setting.
+        const DARK_PALETTE = {
+            coral: ['#4a2b27', '#f4a89e'],
+            peach: ['#4a3223', '#f1b58c'],
+            sand: ['#413a1d', '#e3cf78'],
+            mint: ['#2b3c25', '#a9d693'],
+            sage: ['#203a34', '#8fd2c0'],
+            fog: ['#26343e', '#a9c9de'],
+            storm: ['#1f3343', '#8dbcdb'],
+            dusk: ['#352b3e', '#cab0dc'],
+            blossom: ['#3f2d29', '#e9b3a6'],
+            clay: ['#36312a', '#d4c5a2'],
+        };
         const ELSEWHERE = 'Elsewhere';
         const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+        const palette = () => (darkScheme.matches ? DARK_PALETTE : PALETTE);
+        // The ring around map pins matches the --halo color in the style sheet.
+        const halo = () => getComputedStyle(document.documentElement).getPropertyValue('--halo').trim() || '#fff';
 
         const $ = (id) => document.getElementById(id);
         const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1126,8 +1268,8 @@
             .filter((area) => area !== ELSEWHERE)
             .sort((a, b) => areaCounts[b] - areaCounts[a] || a.localeCompare(b))
             .forEach((area, i) => { areaColor[area] = AREA_ORDER[i % AREA_ORDER.length]; });
-        const colorsOf = (p) => PALETTE[PALETTE[p.color] ? p.color : areaColor[p.area]] || PALETTE.clay;
-        const areaColors = (area) => PALETTE[areaColor[area]] || PALETTE.clay;
+        const colorsOf = (p) => palette()[PALETTE[p.color] ? p.color : areaColor[p.area]] || palette().clay;
+        const areaColors = (area) => palette()[areaColor[area]] || palette().clay;
 
         // ---------- State ----------
         const state = { view: 'board', status: 'all', area: null, q: '', allAreas: false };
@@ -1548,6 +1690,7 @@
                 gradient: { 0.2: '#b9e0d6', 0.45: '#fff4b0', 0.7: '#f39f76', 1: '#c8443a' },
             });
 
+            const ring = halo();
             layers.pins = L.layerGroup(list.map((p) => {
                 const ink = colorsOf(p)[1];
                 const been = p.status === 'been';
@@ -1555,8 +1698,8 @@
                     pane: 'pins',
                     radius: been ? 6.5 : 5.5,
                     weight: been ? 2 : 2.5,
-                    color: been ? '#fff' : ink,
-                    fillColor: been ? ink : '#fff',
+                    color: been ? ring : ink,
+                    fillColor: been ? ink : ring,
                     fillOpacity: 1,
                 });
                 m.bindTooltip(esc(p.name), { direction: 'top', offset: [0, -6] });
@@ -1820,6 +1963,13 @@
         });
 
         window.addEventListener('hashchange', () => setView(location.hash.slice(1), { keepHash: true }));
+
+        // Notes, chips and pins take their colors when drawn, so they redraw when the device
+        // switches between light and dark.
+        darkScheme.addEventListener('change', () => {
+            if (map) map.closePopup();
+            render();
+        });
 
         setView(location.hash.slice(1) || 'board', { keepHash: !location.hash });
     })();

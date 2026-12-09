@@ -5,8 +5,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>Community - Sonnet Xu</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/sidebar.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +24,29 @@
             --leaf: #8db27c;
             --blush: #f4b3c2;
             --butter: #f6d57f;
-            --link-color: #557a4a;
+            --page-link: #557a4a;
+            /* Polaroid frames, buttons and the lightbox. */
+            --card: #fffdf8;
+            --photo-bg: #eef2e6;
+            --btn-hover: #eef4e8;
+            --btn-glass: rgba(255, 253, 248, 0.9);
+            --stem-thin: #8aae78;
+            --sage-line: rgba(110, 148, 96, 0.45);
+            --sage-dot: rgba(110, 148, 96, 0.3);
+            --tape-sage: rgba(163, 196, 144, 0.62);
+            --tape-blush: rgba(244, 179, 194, 0.62);
+            --tape-butter: rgba(246, 213, 127, 0.62);
+            --tape-stripe: rgba(255, 255, 255, 0.22);
+            --glow-sage: rgba(173, 204, 156, 0.22);
+            --glow-blush: rgba(244, 179, 194, 0.18);
+            --glow-butter: rgba(246, 213, 127, 0.14);
+            --shadow-ink: rgba(63, 58, 52, 0.08);
+            --shadow-sage: rgba(85, 122, 74, 0.28);
+            --shadow-sage-lift: rgba(85, 122, 74, 0.38);
+            --shadow-deep: rgba(63, 58, 52, 0.45);
+            --shadow-btn: rgba(63, 58, 52, 0.4);
+            --backdrop: rgba(246, 240, 228, 0.78);
+            --footer-ink: #a39889;
             --max-width: 880px;
             --hand: 'Caveat', 'Bradley Hand', 'Segoe Print', cursive;
             --display: 'Fraunces', Georgia, 'Times New Roman', serif;
@@ -46,9 +70,9 @@
             line-height: 1.6;
             color: var(--ink);
             background:
-                radial-gradient(900px 500px at 0% 0%, rgba(173, 204, 156, 0.22), transparent 70%),
-                radial-gradient(800px 500px at 100% 12%, rgba(244, 179, 194, 0.18), transparent 70%),
-                radial-gradient(900px 600px at 50% 100%, rgba(246, 213, 127, 0.14), transparent 70%),
+                radial-gradient(900px 500px at 0% 0%, var(--glow-sage), transparent 70%),
+                radial-gradient(800px 500px at 100% 12%, var(--glow-blush), transparent 70%),
+                radial-gradient(900px 600px at 50% 100%, var(--glow-butter), transparent 70%),
                 var(--paper);
             padding: 32px 20px 40px;
             overflow-x: hidden;
@@ -94,7 +118,7 @@
         }
 
         .stem.thin {
-            stroke: #8aae78;
+            stroke: var(--stem-thin);
             stroke-width: 1.5;
         }
 
@@ -188,12 +212,12 @@
         .snap {
             --tilt: -2deg;
             position: relative;
-            background: #fffdf8;
+            background: var(--card);
             padding: 12px 12px 4px;
             border-radius: 3px;
             box-shadow:
-                0 1px 2px rgba(63, 58, 52, 0.08),
-                0 8px 22px -8px rgba(85, 122, 74, 0.28);
+                0 1px 2px var(--shadow-ink),
+                0 8px 22px -8px var(--shadow-sage);
             transform: rotate(var(--tilt));
             transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s;
         }
@@ -207,8 +231,8 @@
         .snap:hover {
             transform: rotate(0deg) translateY(-6px) scale(1.02);
             box-shadow:
-                0 2px 4px rgba(63, 58, 52, 0.08),
-                0 18px 34px -10px rgba(85, 122, 74, 0.38);
+                0 2px 4px var(--shadow-ink),
+                0 18px 34px -10px var(--shadow-sage-lift);
             z-index: 3;
         }
 
@@ -226,7 +250,7 @@
             width: 100%;
             height: auto;
             border-radius: 2px;
-            background: #eef2e6;
+            background: var(--photo-bg);
         }
 
         .snap figcaption {
@@ -253,14 +277,14 @@
             height: 26px;
             transform: translateX(-50%) rotate(-3deg);
             background:
-                repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 6px, transparent 6px 12px),
-                var(--tape, rgba(163, 196, 144, 0.62));
+                repeating-linear-gradient(90deg, var(--tape-stripe) 0 6px, transparent 6px 12px),
+                var(--tape, var(--tape-sage));
             clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 88% 0, 92% 10%, 96% 0, 100% 8%, 100% 92%, 96% 100%, 92% 90%, 88% 100%, 12% 100%, 8% 90%, 4% 100%, 0 92%);
             pointer-events: none;
         }
 
-        .tape.blush { --tape: rgba(244, 179, 194, 0.62); transform: translateX(-50%) rotate(4deg); }
-        .tape.butter { --tape: rgba(246, 213, 127, 0.62); transform: translateX(-50%) rotate(-5deg); }
+        .tape.blush { --tape: var(--tape-blush); transform: translateX(-50%) rotate(4deg); }
+        .tape.butter { --tape: var(--tape-butter); transform: translateX(-50%) rotate(-5deg); }
 
         .sprig {
             position: absolute;
@@ -354,15 +378,15 @@
             width: 30px;
             height: 30px;
             border-radius: 50%;
-            border: 1.5px solid rgba(110, 148, 96, 0.45);
-            background: #fffdf8;
+            border: 1.5px solid var(--sage-line);
+            background: var(--card);
             color: var(--sage-deep);
             cursor: pointer;
             transition: background 0.2s, transform 0.2s;
         }
 
         .stack-btn:hover {
-            background: #eef4e8;
+            background: var(--btn-hover);
             transform: scale(1.08);
         }
 
@@ -394,7 +418,7 @@
             width: 7px;
             height: 7px;
             border-radius: 50%;
-            background: rgba(110, 148, 96, 0.3);
+            background: var(--sage-dot);
             transition: background 0.2s, transform 0.2s;
         }
 
@@ -431,17 +455,17 @@
         .lightbox {
             border: none;
             padding: 16px 16px 6px;
-            background: #fffdf8;
+            background: var(--card);
             border-radius: 4px;
             max-width: min(92vw, 900px);
             max-height: 92vh;
             margin: auto;
-            box-shadow: 0 30px 60px -20px rgba(63, 58, 52, 0.45);
+            box-shadow: 0 30px 60px -20px var(--shadow-deep);
             cursor: zoom-out;
         }
 
         .lightbox::backdrop {
-            background: rgba(246, 240, 228, 0.78);
+            background: var(--backdrop);
             backdrop-filter: blur(6px);
         }
 
@@ -466,8 +490,8 @@
             width: 40px;
             height: 40px;
             margin-top: -38px;
-            background: rgba(255, 253, 248, 0.9);
-            box-shadow: 0 4px 14px -6px rgba(63, 58, 52, 0.4);
+            background: var(--btn-glass);
+            box-shadow: 0 4px 14px -6px var(--shadow-btn);
         }
 
         .lightbox .stack-btn svg {
@@ -486,7 +510,7 @@
             margin-top: 40px;
             padding-top: 30px;
             text-align: center;
-            color: #a39889;
+            color: var(--footer-ink);
             font-size: 14px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
@@ -580,6 +604,46 @@
             .snap,
             .sprig {
                 transition: none;
+            }
+        }
+
+        /* Dark mode turns the page into the same scrapbook at night. The paper goes to a warm
+           charcoal and the ink to cream. The polaroids become dark frames a step above the
+           paper. Leaves and flowers keep their colors while the glows behind them dim. */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --paper: #1d1b18;
+                --ink: #ece4d6;
+                --ink-soft: #b3a796;
+                --sage: #86ab78;
+                --sage-deep: #a9cc98;
+                --page-link: #a9cc98;
+                --card: #2a2621;
+                --photo-bg: #33362d;
+                --btn-hover: #353a2f;
+                --btn-glass: rgba(42, 38, 33, 0.9);
+                --stem-thin: #7c9f6d;
+                --sage-line: rgba(143, 179, 129, 0.45);
+                --sage-dot: rgba(143, 179, 129, 0.35);
+                --tape-sage: rgba(150, 186, 132, 0.5);
+                --tape-blush: rgba(230, 160, 178, 0.5);
+                --tape-butter: rgba(232, 196, 110, 0.5);
+                --tape-stripe: rgba(255, 255, 255, 0.12);
+                --glow-sage: rgba(110, 148, 96, 0.16);
+                --glow-blush: rgba(200, 110, 135, 0.1);
+                --glow-butter: rgba(210, 170, 80, 0.07);
+                --shadow-ink: rgba(0, 0, 0, 0.3);
+                --shadow-sage: rgba(0, 0, 0, 0.55);
+                --shadow-sage-lift: rgba(0, 0, 0, 0.65);
+                --shadow-deep: rgba(0, 0, 0, 0.7);
+                --shadow-btn: rgba(0, 0, 0, 0.6);
+                --backdrop: rgba(20, 18, 16, 0.82);
+                --footer-ink: #9a8f80;
+            }
+
+            /* The ladybug's head is dark ink by day and would vanish against the night paper. */
+            .bug-head {
+                fill: #6f655b;
             }
         }
     </style>
@@ -934,7 +998,7 @@
                             s: approxLen * 0.28,
                             transform: 'translate(' + bx.toFixed(1) + ',' + (by - 5).toFixed(1) + ') rotate(' + tilt.toFixed(1) + ')',
                             draw: function (bud) {
-                                make('circle', { cx: 6, cy: 0, r: 2.8, fill: '#3f3a34' }, bud);
+                                make('circle', { cx: 6, cy: 0, r: 2.8, fill: '#3f3a34', class: 'bug-head' }, bud);
                                 make('ellipse', { cx: 0, cy: 0, rx: 6, ry: 4.6, fill: '#e2606f' }, bud);
                                 make('path', { d: 'M-6,0 L6,0', stroke: '#3f3a34', 'stroke-width': 0.9 }, bud);
                                 make('circle', { cx: -2.5, cy: -2, r: 1.1, fill: '#3f3a34' }, bud);

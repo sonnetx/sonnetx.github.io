@@ -5,14 +5,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>Reading - Sonnet Xu</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/sidebar.css">
     <style>
         :root {
-            --text-color: #333;
-            --link-color: #0066cc;
-            --border-color: #e0e0e0;
+            --blank-cover: #f1ede4;
             --max-width: 760px;
             --cover-height: 200px;
         }
@@ -28,7 +28,7 @@
             font-size: 18px;
             line-height: 1.6;
             color: var(--text-color);
-            background: #fff;
+            background: var(--bg);
             padding: 40px 20px;
         }
 
@@ -106,8 +106,8 @@
             justify-content: center;
             width: calc(var(--cover-height) * 2 / 3);
             padding: 12px;
-            background: #f1ede4;
-            color: #555;
+            background: var(--blank-cover);
+            color: var(--text-soft);
             font-size: 15px;
             line-height: 1.3;
             text-align: center;
@@ -129,7 +129,7 @@
             display: block;
             font-size: 13px;
             line-height: 1.4;
-            color: #999;
+            color: var(--text-faint);
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
 
@@ -142,7 +142,7 @@
             padding-top: 40px;
             border-top: 1px solid var(--border-color);
             text-align: center;
-            color: #999;
+            color: var(--text-faint);
             font-size: 14px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
@@ -163,6 +163,12 @@
 
             .shelf {
                 gap: 16px;
+            }
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --blank-cover: #2a2722;
             }
         }
     </style>

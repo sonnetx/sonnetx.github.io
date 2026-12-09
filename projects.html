@@ -5,14 +5,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>Projects - Sonnet Xu</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/sidebar.css">
     <style>
         :root {
-            --text-color: #333;
-            --link-color: #0066cc;
-            --border-color: #e0e0e0;
+            --placeholder-ink: #7a9cc6;
+            --tile-placeholder-bg: #f3f5f8;
+            --tile-placeholder-ink: #a4b4c8;
             --max-width: 760px;
         }
 
@@ -27,7 +29,7 @@
             font-size: 18px;
             line-height: 1.8;
             color: var(--text-color);
-            background: #fff;
+            background: var(--bg);
             padding: 40px 20px;
         }
 
@@ -73,7 +75,7 @@
             overflow: hidden;
             border: 1px solid var(--border-color);
             border-radius: 8px;
-            background: #f6f6f6;
+            background: var(--surface);
             transition: border-color 0.2s, box-shadow 0.2s;
         }
 
@@ -90,14 +92,14 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: #eef4fb;
-            color: #7a9cc6;
+            background: var(--accent-soft);
+            color: var(--placeholder-ink);
             font-size: 34px;
         }
 
         .card:has(.card-title a):hover .card-thumb {
-            border-color: #b9cfe8;
-            box-shadow: 0 6px 18px rgba(0, 102, 204, 0.1);
+            border-color: var(--accent-border);
+            box-shadow: 0 6px 18px var(--accent-shadow);
         }
 
         .card:has(.card-title a):hover .card-thumb img {
@@ -131,14 +133,14 @@
             margin-bottom: 6px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             font-size: 13px;
-            color: #999;
+            color: var(--text-faint);
         }
 
         .card-desc {
             margin-bottom: 8px;
             font-size: 15px;
             line-height: 1.6;
-            color: #555;
+            color: var(--text-soft);
         }
 
         .card-links {
@@ -193,8 +195,8 @@
         }
 
         .card.tile .card-thumb.placeholder {
-            background: #f3f5f8;
-            color: #a4b4c8;
+            background: var(--tile-placeholder-bg);
+            color: var(--tile-placeholder-ink);
         }
 
         .card.tile .card-title {
@@ -226,7 +228,7 @@
             padding-top: 40px;
             border-top: 1px solid var(--border-color);
             text-align: center;
-            color: #999;
+            color: var(--text-faint);
             font-size: 14px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
@@ -278,6 +280,14 @@
             .card-thumb img,
             .card.tile .card-thumb img {
                 transition: none;
+            }
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --placeholder-ink: #6d8db3;
+                --tile-placeholder-bg: #1d2129;
+                --tile-placeholder-ink: #5b6b80;
             }
         }
     </style>
