@@ -6,6 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
+    <script src="/theme.js"></script>
     <title>Projects - Sonnet Xu</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
     <link rel="stylesheet" href="/theme.css">
@@ -283,12 +284,10 @@
             }
         }
 
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --placeholder-ink: #6d8db3;
-                --tile-placeholder-bg: #1d2129;
-                --tile-placeholder-ink: #5b6b80;
-            }
+        :root[data-theme="dark"] {
+            --placeholder-ink: #6d8db3;
+            --tile-placeholder-bg: #1d2129;
+            --tile-placeholder-ink: #5b6b80;
         }
     </style>
 </head>

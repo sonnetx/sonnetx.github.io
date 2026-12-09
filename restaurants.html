@@ -6,13 +6,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
+    <script src="/theme.js"></script>
     <title>Restaurants - Sonnet Xu</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
     <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/sidebar.css">
     <style>
         /* The page keeps its own warm palette. The dark versions of these colors sit in the
-           prefers-color-scheme block at the end of this style sheet. */
+           :root[data-theme="dark"] rules at the end of this style sheet. */
         :root {
             --paper: #fbf8f1;
             --sidebar-bg: var(--paper);
@@ -1002,108 +1003,106 @@
             }
         }
 
-        /* Dark mode follows the device setting. The page turns into a night version of the
+        /* In dark mode the page turns into a night version of the
            same paper, with deep note colors from DARK_PALETTE in the script below. */
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --paper: #1b1915;
-                --ink: #ede6da;
-                --ink-soft: #b4a998;
-                --line: rgba(237, 230, 218, 0.15);
-                --accent: #e8907a;
-                --on-ink: #1b1915;
-                --on-ink-soft: rgba(27, 25, 21, 0.68);
-                --frame: #39342c;
-                --placeholder: #2c2822;
-                --field: #24211c;
-                --glass: rgba(36, 33, 28, 0.7);
-                --chip-bg: rgba(36, 33, 28, 0.75);
-                --status-bg: rgba(0, 0, 0, 0.24);
-                --shade: 0, 0, 0;
-                --edge: 255, 250, 240;
-                --map-bg: #1f1d1a;
-                --halo: #1b1915;
-            }
+        :root[data-theme="dark"] {
+            --paper: #1b1915;
+            --ink: #ede6da;
+            --ink-soft: #b4a998;
+            --line: rgba(237, 230, 218, 0.15);
+            --accent: #e8907a;
+            --on-ink: #1b1915;
+            --on-ink-soft: rgba(27, 25, 21, 0.68);
+            --frame: #39342c;
+            --placeholder: #2c2822;
+            --field: #24211c;
+            --glass: rgba(36, 33, 28, 0.7);
+            --chip-bg: rgba(36, 33, 28, 0.75);
+            --status-bg: rgba(0, 0, 0, 0.24);
+            --shade: 0, 0, 0;
+            --edge: 255, 250, 240;
+            --map-bg: #1f1d1a;
+            --halo: #1b1915;
+        }
 
-            body {
-                background:
-                    radial-gradient(900px 500px at 0% 0%, rgba(250, 175, 168, 0.07), transparent 70%),
-                    radial-gradient(800px 520px at 100% 10%, rgba(255, 244, 176, 0.05), transparent 70%),
-                    radial-gradient(900px 600px at 50% 100%, rgba(185, 224, 214, 0.06), transparent 70%),
-                    var(--paper);
-            }
+        :root[data-theme="dark"] body {
+            background:
+                radial-gradient(900px 500px at 0% 0%, rgba(250, 175, 168, 0.07), transparent 70%),
+                radial-gradient(800px 520px at 100% 10%, rgba(255, 244, 176, 0.05), transparent 70%),
+                radial-gradient(900px 600px at 50% 100%, rgba(185, 224, 214, 0.06), transparent 70%),
+                var(--paper);
+        }
 
-            /* Shadows need more weight to show against a dark page. */
-            .note:hover {
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 26px -12px rgba(0, 0, 0, 0.8);
-            }
+        /* Shadows need more weight to show against a dark page. */
+        :root[data-theme="dark"] .note:hover {
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 26px -12px rgba(0, 0, 0, 0.8);
+        }
 
-            .snap {
-                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -8px rgba(0, 0, 0, 0.7);
-            }
+        :root[data-theme="dark"] .snap {
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -8px rgba(0, 0, 0, 0.7);
+        }
 
-            /* The OpenStreetMap tiles turn dark first, and then take the same muting as in
-               light mode so the density layer and pins still carry the color. */
-            .leaflet-tile-pane {
-                filter: invert(1) hue-rotate(180deg) grayscale(0.85) sepia(0.12) brightness(0.82) contrast(0.92);
-            }
+        /* The OpenStreetMap tiles turn dark first, and then take the same muting as in
+           light mode so the density layer and pins still carry the color. */
+        :root[data-theme="dark"] .leaflet-tile-pane {
+            filter: invert(1) hue-rotate(180deg) grayscale(0.85) sepia(0.12) brightness(0.82) contrast(0.92);
+        }
 
-            /* Leaflet's own style sheet loads after this one and paints its controls white, so
-               these rules name the map to win. */
-            #map .leaflet-popup-content-wrapper,
-            #map .leaflet-popup-tip {
-                background: var(--field);
-                color: var(--ink);
-                box-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
-            }
+        /* Leaflet's own style sheet loads after this one and paints its controls white, so
+           these rules name the map to win. */
+        :root[data-theme="dark"] #map .leaflet-popup-content-wrapper,
+        :root[data-theme="dark"] #map .leaflet-popup-tip {
+            background: var(--field);
+            color: var(--ink);
+            box-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+        }
 
-            #map a.leaflet-popup-close-button {
-                color: var(--ink-soft);
-            }
+        :root[data-theme="dark"] #map a.leaflet-popup-close-button {
+            color: var(--ink-soft);
+        }
 
-            #map .pop-links a {
-                color: var(--ink);
-            }
+        :root[data-theme="dark"] #map .pop-links a {
+            color: var(--ink);
+        }
 
-            #map .leaflet-tooltip {
-                background: var(--field);
-                border-color: var(--field);
-                color: var(--ink);
-                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-            }
+        :root[data-theme="dark"] #map .leaflet-tooltip {
+            background: var(--field);
+            border-color: var(--field);
+            color: var(--ink);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+        }
 
-            #map .leaflet-tooltip-top::before {
-                border-top-color: var(--field);
-            }
+        :root[data-theme="dark"] #map .leaflet-tooltip-top::before {
+            border-top-color: var(--field);
+        }
 
-            #map .leaflet-bar {
-                border-color: var(--line);
-            }
+        :root[data-theme="dark"] #map .leaflet-bar {
+            border-color: var(--line);
+        }
 
-            #map .leaflet-bar a {
-                background: var(--field);
-                border-bottom-color: var(--line);
-                color: var(--ink);
-            }
+        :root[data-theme="dark"] #map .leaflet-bar a {
+            background: var(--field);
+            border-bottom-color: var(--line);
+            color: var(--ink);
+        }
 
-            #map .leaflet-bar a:hover,
-            #map .leaflet-bar a:focus {
-                background: #302c26;
-            }
+        :root[data-theme="dark"] #map .leaflet-bar a:hover,
+        :root[data-theme="dark"] #map .leaflet-bar a:focus {
+            background: #302c26;
+        }
 
-            #map .leaflet-bar a.leaflet-disabled {
-                background: var(--field);
-                color: #6f675c;
-            }
+        :root[data-theme="dark"] #map .leaflet-bar a.leaflet-disabled {
+            background: var(--field);
+            color: #6f675c;
+        }
 
-            #map .leaflet-control-attribution {
-                background: rgba(27, 25, 21, 0.8);
-                color: var(--ink-soft);
-            }
+        :root[data-theme="dark"] #map .leaflet-control-attribution {
+            background: rgba(27, 25, 21, 0.8);
+            color: var(--ink-soft);
+        }
 
-            #map .leaflet-control-attribution a {
-                color: var(--ink);
-            }
+        :root[data-theme="dark"] #map .leaflet-control-attribution a {
+            color: var(--ink);
         }
     </style>
 </head>
@@ -1194,7 +1193,7 @@
             clay: ['#ebe4d3', '#7a6a44'],
         };
         // The same colors at night, with a deep note background and a light tone for text,
-        // pins and rings. The page switches between the two with the device setting.
+        // pins and rings. The page switches between the two with the site's theme.
         const DARK_PALETTE = {
             coral: ['#4a2b27', '#f4a89e'],
             peach: ['#4a3223', '#f1b58c'],
@@ -1210,8 +1209,7 @@
         const ELSEWHERE = 'Elsewhere';
         const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
-        const palette = () => (darkScheme.matches ? DARK_PALETTE : PALETTE);
+        const palette = () => (document.documentElement.dataset.theme === 'dark' ? DARK_PALETTE : PALETTE);
         // The ring around map pins matches the --halo color in the style sheet.
         const halo = () => getComputedStyle(document.documentElement).getPropertyValue('--halo').trim() || '#fff';
 
@@ -1964,9 +1962,9 @@
 
         window.addEventListener('hashchange', () => setView(location.hash.slice(1), { keepHash: true }));
 
-        // Notes, chips and pins take their colors when drawn, so they redraw when the device
+        // Notes, chips and pins take their colors when drawn, so they redraw when the theme
         // switches between light and dark.
-        darkScheme.addEventListener('change', () => {
+        document.addEventListener('themechange', () => {
             if (map) map.closePopup();
             render();
         });

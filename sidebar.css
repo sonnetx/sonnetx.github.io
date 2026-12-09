@@ -1,6 +1,6 @@
 /* Sidebar shared by every page (_includes/sidebar.html). It sits fixed against the left edge
    of the window and becomes a top bar with horizontal tabs on narrow screens. Its colors are
-   theme.css variables, so it follows the device's light or dark setting. */
+   theme.css variables, and its corner button switches the site between light and dark. */
 
 :root {
     --sidebar-width: 240px;
@@ -31,6 +31,52 @@ html body {
 
 .site-sidebar * {
     box-sizing: border-box;
+}
+
+/* The light and dark toggle sits in the sidebar's top corner, level with the name. It shows a
+   moon in light mode and a sun in dark mode. theme.js sets data-theme on <html>, so the button
+   stays hidden when scripts are off and there is nothing for it to do. */
+.theme-toggle {
+    position: absolute;
+    top: 40px;
+    right: 16px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--text-faint);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+:root[data-theme] .theme-toggle {
+    display: inline-flex;
+}
+
+.theme-toggle:hover {
+    background: var(--surface-hover);
+    color: var(--text-color);
+}
+
+.theme-toggle:focus-visible {
+    outline: 2px solid var(--link-color);
+    outline-offset: 2px;
+}
+
+.theme-toggle .ri-sun-line,
+:root[data-theme="dark"] .theme-toggle .ri-moon-line {
+    display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle .ri-sun-line {
+    display: inline;
 }
 
 .site-sidebar a,
@@ -165,6 +211,16 @@ html body {
 
     .sidebar-name {
         font-size: 24px;
+    }
+
+    /* The sidebar has no box of its own here, so the toggle floats to the right end of the
+       name's line instead. */
+    .theme-toggle {
+        position: static;
+        float: right;
+        width: 30px;
+        height: 30px;
+        margin-right: -6px;
     }
 
     .sidebar-tabs {

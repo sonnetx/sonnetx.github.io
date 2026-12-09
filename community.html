@@ -6,6 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
+    <script src="/theme.js"></script>
     <title>Community - Sonnet Xu</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
     <link rel="stylesheet" href="/theme.css">
@@ -610,41 +611,39 @@
         /* Dark mode turns the page into the same scrapbook at night. The paper goes to a warm
            charcoal and the ink to cream. The polaroids become dark frames a step above the
            paper. Leaves and flowers keep their colors while the glows behind them dim. */
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --paper: #1d1b18;
-                --ink: #ece4d6;
-                --ink-soft: #b3a796;
-                --sage: #86ab78;
-                --sage-deep: #a9cc98;
-                --page-link: #a9cc98;
-                --card: #2a2621;
-                --photo-bg: #33362d;
-                --btn-hover: #353a2f;
-                --btn-glass: rgba(42, 38, 33, 0.9);
-                --stem-thin: #7c9f6d;
-                --sage-line: rgba(143, 179, 129, 0.45);
-                --sage-dot: rgba(143, 179, 129, 0.35);
-                --tape-sage: rgba(150, 186, 132, 0.5);
-                --tape-blush: rgba(230, 160, 178, 0.5);
-                --tape-butter: rgba(232, 196, 110, 0.5);
-                --tape-stripe: rgba(255, 255, 255, 0.12);
-                --glow-sage: rgba(110, 148, 96, 0.16);
-                --glow-blush: rgba(200, 110, 135, 0.1);
-                --glow-butter: rgba(210, 170, 80, 0.07);
-                --shadow-ink: rgba(0, 0, 0, 0.3);
-                --shadow-sage: rgba(0, 0, 0, 0.55);
-                --shadow-sage-lift: rgba(0, 0, 0, 0.65);
-                --shadow-deep: rgba(0, 0, 0, 0.7);
-                --shadow-btn: rgba(0, 0, 0, 0.6);
-                --backdrop: rgba(20, 18, 16, 0.82);
-                --footer-ink: #9a8f80;
-            }
+        :root[data-theme="dark"] {
+            --paper: #1d1b18;
+            --ink: #ece4d6;
+            --ink-soft: #b3a796;
+            --sage: #86ab78;
+            --sage-deep: #a9cc98;
+            --page-link: #a9cc98;
+            --card: #2a2621;
+            --photo-bg: #33362d;
+            --btn-hover: #353a2f;
+            --btn-glass: rgba(42, 38, 33, 0.9);
+            --stem-thin: #7c9f6d;
+            --sage-line: rgba(143, 179, 129, 0.45);
+            --sage-dot: rgba(143, 179, 129, 0.35);
+            --tape-sage: rgba(150, 186, 132, 0.5);
+            --tape-blush: rgba(230, 160, 178, 0.5);
+            --tape-butter: rgba(232, 196, 110, 0.5);
+            --tape-stripe: rgba(255, 255, 255, 0.12);
+            --glow-sage: rgba(110, 148, 96, 0.16);
+            --glow-blush: rgba(200, 110, 135, 0.1);
+            --glow-butter: rgba(210, 170, 80, 0.07);
+            --shadow-ink: rgba(0, 0, 0, 0.3);
+            --shadow-sage: rgba(0, 0, 0, 0.55);
+            --shadow-sage-lift: rgba(0, 0, 0, 0.65);
+            --shadow-deep: rgba(0, 0, 0, 0.7);
+            --shadow-btn: rgba(0, 0, 0, 0.6);
+            --backdrop: rgba(20, 18, 16, 0.82);
+            --footer-ink: #9a8f80;
+        }
 
-            /* The ladybug's head is dark ink by day and would vanish against the night paper. */
-            .bug-head {
-                fill: #6f655b;
-            }
+        /* The ladybug's head is dark ink by day and would vanish against the night paper. */
+        :root[data-theme="dark"] .bug-head {
+            fill: #6f655b;
         }
     </style>
 </head>

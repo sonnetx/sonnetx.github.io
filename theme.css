@@ -1,11 +1,11 @@
 /* Colors shared by every page. Each page links this before sidebar.css and its own styles,
-   and uses these variables instead of literal colors. The dark values apply whenever the
-   device is set to dark mode, so the site follows the system setting with no toggle.
+   and uses these variables instead of literal colors. The dark values apply when <html> has
+   data-theme="dark", which theme.js sets from the device setting or the sidebar toggle.
    Pages with their own palette (Community, Restaurants) redefine theirs in their own
-   prefers-color-scheme block. */
+   :root[data-theme="dark"] rules. */
 
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
 
     --bg: #fff;
     --text-color: #333;
@@ -40,32 +40,31 @@
     --figure-filter: none;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #161618;
-        --text-color: #dadada;
-        --text-strong: #cdcdcd;
-        --text-soft: #bcbcbc;
-        --text-muted: #a6a6a6;
-        --text-dim: #969696;
-        --text-quiet: #8e8e8e;
-        --text-faint: #868686;
-        --link-color: #6cb2ff;
-        --border-color: #313135;
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #161618;
+    --text-color: #dadada;
+    --text-strong: #cdcdcd;
+    --text-soft: #bcbcbc;
+    --text-muted: #a6a6a6;
+    --text-dim: #969696;
+    --text-quiet: #8e8e8e;
+    --text-faint: #868686;
+    --link-color: #6cb2ff;
+    --border-color: #313135;
 
-        --surface: #1f1f22;
-        --surface-hover: #242428;
-        --tint: #1b2029;
-        --accent-soft: #1a2635;
-        --accent-border: #36577c;
-        --accent-shadow: rgba(0, 0, 0, 0.45);
+    --surface: #1f1f22;
+    --surface-hover: #242428;
+    --tint: #1b2029;
+    --accent-soft: #1a2635;
+    --accent-border: #36577c;
+    --accent-shadow: rgba(0, 0, 0, 0.45);
 
-        --popup-bg: #232327;
-        --popup-shadow: rgba(0, 0, 0, 0.5);
+    --popup-bg: #232327;
+    --popup-shadow: rgba(0, 0, 0, 0.5);
 
-        --highlight-bg: #29241a;
-        --highlight-ink: #e8b339;
+    --highlight-bg: #29241a;
+    --highlight-ink: #e8b339;
 
-        --figure-filter: brightness(0.88);
-    }
+    --figure-filter: brightness(0.88);
 }

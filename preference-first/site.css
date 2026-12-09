@@ -1,12 +1,13 @@
 /* Site skin for the Preference-First demo. index.html loads this after the demo's own styles,
    so these rules restyle the demo to match the rest of the site with Georgia text, the site's
    link blue for links and selected states, thin grey rules, no shadows, and the shared sidebar.
-   The colors come from /theme.css, so the page follows the device's light or dark setting like
-   every other page. The data-theme="light" attribute on <html> keeps the demo's own dark palette
-   switched off, and the dark block below takes its place. */
+   The colors come from /theme.css, so the page switches between light and dark like every
+   other page. The demo's own stylesheet also reads data-theme on <html> for its dark palette,
+   so these rules name :root[data-theme] to outrank it, and the dark rules below take its place. */
 
-:root {
-    color-scheme: light dark;
+:root,
+:root[data-theme] {
+    color-scheme: light;
     --ground: var(--bg);
     --surface: var(--bg);
     --panel: #fafafa;
@@ -27,19 +28,18 @@
 }
 
 /* Option colors and tints for dark mode, taken from the demo's own dark palette. */
-@media (prefers-color-scheme: dark) {
-    :root {
-        --panel: #1c1c1f;
-        --rule-soft: #2a2a2e;
-        --accent-ink: #0d1520;
-        --accent-soft: #1a2635;
-        --warn: #e0a458;
-        --warn-soft: #2e261b;
-        --opt-0: #3a8fc0;
-        --opt-1: #cc7a2a;
-        --opt-2: #9070d0;
-        --opt-3: #5fb57e;
-    }
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --panel: #1c1c1f;
+    --rule-soft: #2a2a2e;
+    --accent-ink: #0d1520;
+    --accent-soft: #1a2635;
+    --warn: #e0a458;
+    --warn-soft: #2e261b;
+    --opt-0: #3a8fc0;
+    --opt-1: #cc7a2a;
+    --opt-2: #9070d0;
+    --opt-3: #5fb57e;
 }
 
 body {
