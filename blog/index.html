@@ -40,11 +40,65 @@
         .page-title {
             font-size: 36px;
             font-weight: normal;
-            margin-bottom: 40px;
+            margin-bottom: 24px;
+        }
+
+        /* The filter buttons only appear once the script below runs, so without scripts the
+           page shows every post and no controls that do nothing. */
+        .filters {
+            display: none;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 32px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+
+        .filters.ready {
+            display: flex;
+        }
+
+        .filter {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            background: none;
+            color: var(--text-soft);
+            font: inherit;
+            font-size: 14px;
+            line-height: 1.4;
+            cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+        }
+
+        .filter:hover {
+            background: var(--surface-hover);
+        }
+
+        .filter[aria-pressed="true"] {
+            border-color: var(--accent-border);
+            background: var(--accent-soft);
+            color: var(--link-color);
+        }
+
+        .filter:focus-visible {
+            outline: 2px solid var(--link-color);
+            outline-offset: 2px;
         }
 
         .posts {
             list-style: none;
+        }
+
+        .post[hidden] {
+            display: none;
+        }
+
+        .empty {
+            color: var(--text-faint);
+            font-size: 17px;
         }
 
         .post {
@@ -121,20 +175,68 @@
         <main>
             <h1 class="page-title">Blog</h1>
 
-            <!-- Newest post first. Each post is a standalone page in blog/<slug>/index.html. -->
+            <div class="filters" role="group" aria-label="Filter posts">
+                <button class="filter" type="button" data-filter="all" aria-pressed="true">All</button>
+                <button class="filter" type="button" data-filter="technical" aria-pressed="false"><i class="ri-code-s-slash-line" aria-hidden="true"></i>Technical</button>
+                <button class="filter" type="button" data-filter="personal" aria-pressed="false"><i class="ri-cup-line" aria-hidden="true"></i>Personal</button>
+            </div>
+
+            <!-- Newest post first. Each post is a standalone page in blog/<slug>/index.html, and
+                 data-category is "technical" or "personal" to match the filter buttons. -->
             <ul class="posts">
-                <li class="post">
+                <li class="post" data-category="technical">
                     <h2 class="post-title"><a href="/blog/tpu-sdc-checker/">A guide to libtpu's SDC checker flags</a></h2>
-                    <time class="post-date" datetime="2026-12">December 2026</time>
+                    <span class="post-date"><time datetime="2026-12">December 2026</time> &middot; Technical</span>
                     <p class="post-summary">Notes on enabling libtpu's silent data corruption checker on TPU training workloads, combining its flags, selecting operations, and diagnosing compilation failures.</p>
                 </li>
             </ul>
+            <p class="empty" hidden>No posts here yet.</p>
         </main>
 
         <footer>
             <p>&copy; 2026 Sonnet Xu. All rights reserved.</p>
         </footer>
     </div>
+    <script>
+        // Shows only the posts in the chosen category. The choice goes in the URL hash
+        // (/blog/#technical), so a filtered view can be linked and survives a reload.
+        (function () {
+            var filters = document.querySelector('.filters');
+            var buttons = filters.querySelectorAll('.filter');
+            var posts = document.querySelectorAll('.post');
+            var empty = document.querySelector('.empty');
+            var names = Array.prototype.map.call(buttons, function (b) { return b.dataset.filter; });
+
+            function apply(filter) {
+                if (names.indexOf(filter) < 0) filter = 'all';
+                var shown = 0;
+                buttons.forEach(function (b) {
+                    b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
+                });
+                posts.forEach(function (post) {
+                    var match = filter === 'all' || post.dataset.category === filter;
+                    post.hidden = !match;
+                    if (match) shown++;
+                });
+                empty.hidden = shown > 0;
+            }
+
+            buttons.forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var filter = b.dataset.filter;
+                    history.replaceState(null, '', filter === 'all' ? location.pathname : '#' + filter);
+                    apply(filter);
+                });
+            });
+
+            window.addEventListener('hashchange', function () {
+                apply(location.hash.slice(1));
+            });
+
+            filters.classList.add('ready');
+            apply(location.hash.slice(1));
+        })();
+    </script>
     <script data-goatcounter="https://sonnetx.goatcounter.com/count"
             async src="//gc.zgo.at/count.js"></script>
 </body>
