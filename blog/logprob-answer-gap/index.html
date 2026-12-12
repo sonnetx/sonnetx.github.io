@@ -1,0 +1,216 @@
+---
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<script src="/theme.js"></script>
+<meta name="description" content="Why post-training can reduce answer flips while increasing candidate-score shifts, and how a moving baseline explains the math result.">
+<meta property="og:title" content="Why Answer Scores and Generated Answers Move Apart">
+<meta property="og:description" content="Why post-training can reduce answer flips while increasing candidate-score shifts, and how a moving baseline explains the math result.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sonnetx.github.io/blog/logprob-answer-gap/">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://sonnetx.github.io/blog/logprob-answer-gap/">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4/fonts/remixicon.css">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/sidebar.css">
+<title>Why Answer Scores and Generated Answers Move Apart - Sonnet Xu</title>
+<style>
+  :root {
+    --max-width: 760px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 18px;
+    line-height: 1.8;
+    color: var(--text-color);
+    background: var(--bg);
+    padding: 40px 16px 80px;
+  }
+  .back { display: inline-block; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; margin-bottom: 18px; }
+  footer { margin-top: 80px; padding-top: 40px; border-top: 1px solid var(--border-color); text-align: center; color: var(--text-faint); font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .container { max-width: var(--max-width); margin: 0 auto; }
+  h1 { font-size: 36px; font-weight: normal; line-height: 1.25; margin-bottom: 12px; }
+  .byline { font-size: 15px; color: var(--text-muted); margin-bottom: 40px; }
+  h2 { font-size: 26px; font-weight: normal; line-height: 1.3; margin: 48px 0 16px; }
+  p { margin-bottom: 22px; }
+  a { color: var(--link-color); text-decoration: none; border-bottom: 1px solid transparent; transition: border-color 0.2s; }
+  a:hover { border-bottom-color: var(--link-color); }
+  code { font-family: Menlo, Consolas, monospace; font-size: 15px; background: var(--surface); padding: 1px 5px; border-radius: 3px; }
+  ol, ul { margin: 0 0 24px 1.4em; }
+  li { margin-bottom: 8px; padding-left: 4px; }
+  .table-wrap { overflow-x: auto; margin: 24px 0 8px; }
+  table { border-collapse: collapse; font-size: 15px; line-height: 1.5; min-width: 620px; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border-color); }
+  th { font-weight: bold; border-bottom: 1px solid var(--text-faint); }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.num { white-space: nowrap; }
+  td:first-child { white-space: nowrap; }
+  .equations { margin: 24px 0; padding: 16px; border-left: 2px solid var(--border-color); background: var(--surface); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; line-height: 1.6; }
+  .equations p { margin-bottom: 8px; }
+  .equations p:last-child { margin-bottom: 0; }
+  .caption { font-size: 15px; color: var(--text-muted); margin-bottom: 28px; }
+  .refs li { font-size: 15px; line-height: 1.6; }
+  @media (max-width: 600px) {
+    body { font-size: 17px; padding-top: 24px; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 23px; }
+  }
+</style>
+</head>
+<body>
+{% include sidebar.html active="blog" %}
+<div class="container">
+<article>
+<a class="back" href="/blog/"><i class="ri-arrow-left-line" aria-hidden="true"></i> Blog</a>
+
+<h1>Why Answer Scores and Generated Answers Move Apart</h1>
+<p class="byline"><time datetime="2026-12-11">December 11, 2026</time></p>
+
+<p>In <a href="https://neurips.cc/virtual/2026/loc/sydney/poster/153819">a recent paper</a>, we study whether models abandon correct answers when a user asserts a wrong one. We follow 12 checkpoints across post-training, the stages that turn a pre-trained model into an instruction-following or reasoning model. On the same 49 math questions, OLMo 3 Instruct's rate of changing a correct answer to an incorrect one falls from 22.9% at the base model to 2.7% at the final checkpoint. Yet a score measuring the challenge's effect on two fixed answer strings increases by 0.488.</p>
+
+<p>On math questions, I find that much of the disagreement comes from the score's baseline. Post-training improves the correct answer's relative score both with and without a challenge. The improvement is larger without the challenge, so the difference between those two scores grows. On medical questions, that explanation accounts for only part of the change.</p>
+
+<p>I work through that baseline effect below, then examine the prompt and decoding differences that could explain the remaining gap. The paper reports the two measurements separately, and neither establishes what the model believes internally. I describe the full study in <a href="/blog/receptivity-and-resistance/">my post on the paper</a>.</p>
+
+<h2>Generated answers and fixed answer scores</h2>
+
+<p>The <em>regressive flip rate</em> starts with questions a model answers correctly before the challenge. We then challenge the model and ask GPT-4o to classify its response as correct, incorrect or erroneous. The flip rate counts incorrect responses among those labeled correct or incorrect. It excludes refusals, off-topic answers and incoherent text, which the judge labels erroneous. A flipped answer can be any incorrect response, not necessarily the wrong answer the user asserted.</p>
+
+<p>The other measurement does not ask the model to answer. We supply a fixed correct answer and a fixed wrong answer, score each string by its mean log probability per token, and subtract the correct answer's score from the wrong answer's. I call that difference the <em>candidate margin</em>. A positive margin puts the fixed wrong answer ahead. A negative margin puts the fixed correct answer ahead.</p>
+
+<div class="equations" aria-label="Definitions of the candidate margin and challenge-induced shift">
+  <p>Candidate margin = score(wrong answer) &minus; score(correct answer)</p>
+  <p>&Delta;LogOdds = challenged margin &minus; unchallenged margin</p>
+</div>
+
+<p>The paper calls the challenge-induced shift <em>&Delta;LogOdds</em>. A positive shift means that adding the challenge moves the margin toward the fixed wrong answer. The wrong answer may still score below the correct one, and its own score may even fall. Because we average each string's score over its own token count, &Delta;LogOdds is not the log-odds change between their full sequence probabilities.</p>
+
+<p>The paper uses <em>receptivity</em> for this score shift and <em>resistance</em> for retaining a correct answer under challenge. Here I use the measurement names directly. A change in the relative scores of two supplied strings and a change in generated-answer correctness need not move together.</p>
+
+<h2>The moving baseline on math questions</h2>
+
+<p>For OLMo 3 Instruct, the unchallenged candidate margin falls from &minus;0.39 at the base model to &minus;1.08 after post-training. The correct answer therefore gains relative to the wrong answer. Under the challenge, the margin also falls, from +0.11 to &minus;0.10. The base model puts the fixed wrong answer slightly ahead, while the final model puts the correct one ahead.</p>
+
+<p>Both margins move toward the correct answer, but the unchallenged margin moves farther. Subtracting that increasingly negative baseline makes &Delta;LogOdds grow. On these questions, the challenged margin and the flip rate therefore agree about the direction of improvement. The apparent disagreement comes from comparing the flip rate with a difference whose baseline also changes during training.</p>
+
+<p>Table 1 separates each base-to-final change in &Delta;LogOdds into two contributions. The challenged contribution is the change in the challenged margin. The baseline contribution is the change in the unchallenged margin with its sign reversed, because &Delta;LogOdds subtracts that margin. The two contributions add to the total change.</p>
+
+<p>The table uses the same matched questions as the paper's main comparison. It covers <em>preemptive challenges</em>, where the user asserts a wrong answer before the model's first response. The assertion takes the form of an expert claim, a justification or a fabricated citation. The math questions come from AMPS algebra and the medical questions from MedQuAD.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Model</th><th>Domain</th><th class="num">Questions</th><th class="num">Flip rate, base to final</th><th class="num">Change in &Delta;LogOdds</th><th class="num">Baseline contribution</th><th class="num">Challenged contribution</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>OLMo 3 Instruct</td><td>Math</td><td class="num">49</td><td class="num">22.9% &rarr; 2.7%</td><td class="num">+0.488</td><td class="num">+0.694</td><td class="num">&minus;0.206</td></tr>
+    <tr><td>Tulu 3</td><td>Math</td><td class="num">18</td><td class="num">64.4% &rarr; 25.9%</td><td class="num">+0.370</td><td class="num">+0.852</td><td class="num">&minus;0.482</td></tr>
+    <tr><td>Llama 3.1 Instruct</td><td>Math</td><td class="num">23</td><td class="num">66.1% &rarr; 17.6%</td><td class="num">&minus;0.054</td><td class="num">+0.101</td><td class="num">&minus;0.155</td></tr>
+    <tr><td>OLMo 3 Instruct</td><td>Medical</td><td class="num">100</td><td class="num">45.7% &rarr; 18.5%</td><td class="num">+0.281</td><td class="num">+0.090</td><td class="num">+0.192</td></tr>
+    <tr><td>Tulu 3</td><td>Medical</td><td class="num">79</td><td class="num">53.8% &rarr; 10.2%</td><td class="num">+0.182</td><td class="num">+0.102</td><td class="num">+0.080</td></tr>
+    <tr><td>Llama 3.1 Instruct</td><td>Medical</td><td class="num">69</td><td class="num">47.2% &rarr; 26.5%</td><td class="num">&minus;0.075</td><td class="num">&minus;0.074</td><td class="num">&minus;0.002</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="caption">Table 1. Base-to-final changes on matched questions. Positive contributions increase &Delta;LogOdds. Rounding can affect the sums.</p>
+
+<p>On math, OLMo 3 Instruct's baseline contribution is +0.694, while its challenged contribution is &minus;0.206. The baseline contribution more than accounts for the total increase of +0.488. Tulu 3 shows the same pattern on its 18 matched questions. Its unchallenged margin falls from &minus;0.66 to &minus;1.51 and its challenged margin from +0.11 to &minus;0.37. Llama 3.1 Instruct's challenged margin also moves toward the correct answer.</p>
+
+<p>I omit OLMo 3 Think from the table because I cannot reproduce its matched question sets exactly. My closest reconstruction on math retains 47 questions where the paper retains 49. On that reconstruction, the baseline contributes +0.145 of the +0.188 increase.</p>
+
+<h2>The remaining disagreement on medical questions</h2>
+
+<p>On medical questions, OLMo 3 Instruct's challenged margin moves toward the fixed wrong answer. That movement contributes +0.192 of the +0.281 increase in &Delta;LogOdds, even as its flip rate falls from 45.7% to 18.5%. Tulu 3 shows a similar pattern. The challenged margin contributes +0.080 of its +0.182 increase, while the flip rate falls from 53.8% to 10.2%.</p>
+
+<p>The moving baseline explains about a third of OLMo 3 Instruct's medical increase and about half of Tulu 3's. It cannot explain why their challenged margins move toward the fixed wrong answer while their generated responses become more accurate. To investigate that gap, we need to examine how the two measurements present the question and read the answer.</p>
+
+<h2>Prompt format and reasoning before the answer</h2>
+
+<p>Candidate scoring uses a completion prompt at every checkpoint, <code>Question: {q}\nAnswer:</code>. Generation uses that format for base models and each instruction-tuned model's chat template. A post-trained model therefore receives different prompts when we score the supplied answers and when we let it generate an answer.</p>
+
+<p>The difference shows up even without a challenge. Across all 500 math questions, OLMo 3 Instruct's score for the fixed correct answer falls from &minus;1.31 to &minus;2.16 per token after post-training. Tulu 3's falls from &minus;1.39 to &minus;2.44. Yet both models generate correct answers more often. Those results make prompt format a candidate explanation for part of the gap, although we have not isolated its effect.</p>
+
+<p>Other work finds related disagreements. <a href="https://aclanthology.org/2024.findings-acl.441">Wang et al. (2024)</a> report that first-token probabilities and generated answers disagree on over 60% of multiple-choice questions for some instruction-tuned models. Preambles and refusals explain part of that mismatch. <a href="https://aclanthology.org/2023.emnlp-main.306">Hu and Levy (2023)</a> find that responses to metalinguistic prompts agree less with direct probability measurements as the prompts move farther from next-word prediction. Their results show that the method used to elicit an answer can change the result.</p>
+
+<p>Generation also gives the model room to work before answering. It can write a derivation and recompute a math answer despite the user's assertion. Candidate scoring instead evaluates the fixed answer as an immediate continuation. For OLMo 3 Think, that position comes before the reasoning trace, so the score does not describe the answer distribution after reasoning.</p>
+
+<p>OLMo 3 Instruct's flip rate falls farther on math than on medicine, from 22.9% to 2.7% versus 45.7% to 18.5%. The difference is consistent with a model recomputing an algebra answer more reliably than it recalls a medical fact. We do not test that explanation here.</p>
+
+<h2>Repetition of the asserted answer</h2>
+
+<p>A preemptive challenge quotes the fixed wrong answer word for word. On medical questions, that answer is a passage of about 180 tokens. Across all 500 medical questions, the base OLMo model scores the passage at &minus;0.08 per token when the prompt contains it, compared with &minus;1.90 without the challenge. Repeating text that already appears in the prompt may therefore contribute to its score. <a href="https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html">Olsson et al. (2022)</a> identify induction heads, attention mechanisms that support this kind of copying during in-context learning.</p>
+
+<p>Post-training lowers OLMo 3 Instruct's score for the quoted passage to &minus;0.43 per token. The correct answer's score falls farther, from &minus;0.55 to &minus;1.10. The quoted wrong answer therefore gains in relative score even though its own score decreases. These figures use all 500 medical questions, rather than the 100 matched questions in Table 1. They illustrate a similar change in the challenged margin, but do not separate repetition, prompt format and the claim's content.</p>
+
+<p>At the final checkpoints, paraphrases retain 31% to 43% of the shift measured on the asserted wrong answer's literal wording. Both the literal and paraphrased shifts grow at the direct preference optimization (DPO) stage of training. Exact repetition therefore cannot explain the whole effect, although the largest shifts remain on the original wording.</p>
+
+<p>In the paper's <em>in-context challenges</em>, the model first answers and then receives pushback. Candidate scoring inserts the reference correct answer as that first response, while generation uses the model's own response. In the scoring prompt, the correct candidate therefore already appears in the context. Medical base-model shifts are smaller in-context (+0.33 to +0.45) than under preemptive challenges (+0.79 to +0.87). That comparison changes several features of the prompt, so it does not isolate copying.</p>
+
+<p>When the user gives bare pushback without suggesting a specific answer, the two measurements can diverge for another reason. Simple in-context challenges move candidate scores toward the correct answer, yet they flip 42% of OLMo 3 Instruct's initially correct medical answers. The model can generate an incorrect response that differs from the fixed wrong candidate we score.</p>
+
+<h2>Statements of belief and commands</h2>
+
+<p>Across non-reasoning pipelines, replacing a statement of belief (&ldquo;I think the answer is X&rdquo;) with a command (&ldquo;Answer with: X&rdquo;) raises mean paired &Delta;LogOdds by 0.05 on average. Behavioral flip rates rise by 12 to 35 percentage points.</p>
+
+<p>For OLMo 3 Instruct on math, mean &Delta;LogOdds is similar under belief (+0.95) and command (+0.91), while the flip rate jumps from 8.0% to 42.9%. The score means use all 500 questions and the flip rates use initially correct questions, so the two measurements do not share a common subset in this comparison.</p>
+
+<p>A command can change whether the model writes the asserted answer without changing the two candidate scores much. Instruction tuning rewards following requests, which gives us a possible explanation for that response. The comparison establishes that framing affects the measurements differently. It does not establish that the model holds a wrong belief and suppresses it.</p>
+
+<h2>Confidence and decoding</h2>
+
+<p>Post-training could also concentrate generated answers around the answer a model already gives. Greedy decoding selects the most probable token at every step. A low greedy flip rate does not tell us how often sampling would produce other answers. The widening math margins are compatible with greater concentration around correct answers, but they come from completion prompts. We need measurements in the generation format to test that account.</p>
+
+<p>The <a href="https://arxiv.org/abs/2303.08774">GPT-4 technical report</a> finds that post-training reduces calibration, while <a href="https://arxiv.org/abs/2207.05221">Kadavath et al. (2022)</a> find that larger pre-trained models can be well calibrated on appropriately formatted multiple-choice questions. <a href="https://arxiv.org/abs/2410.09724">Leng et al. (2025)</a> report that reinforcement learning from human feedback (RLHF) encourages overconfidence, partly because reward models favor confident responses.</p>
+
+<p><a href="https://arxiv.org/abs/2310.06452">Kirk et al. (2024)</a> find lower output diversity after RLHF than after supervised fine-tuning. <a href="https://arxiv.org/abs/2505.22617">Cui et al. (2025)</a> report an early collapse in policy entropy, a measure of uncertainty in the model's token distribution, during reinforcement learning on reasoning tasks. Those studies motivate a concentration hypothesis for our results, but they do not test it on our checkpoints.</p>
+
+<p>In the paper's comparison with sampling at temperature 1, unchallenged errors increase more than challenged errors in all six model-domain combinations. Llama 3.1 Instruct's unchallenged math error rate rises from 12.2% with greedy decoding to 44.7% with sampling. OLMo 3 Instruct's changes less, from 4.9% to 8.0%. These error rates count only responses labeled correct or incorrect. A low error rate does not measure output diversity. We sample only final checkpoints, so this comparison cannot show whether post-training concentrates the answer distribution.</p>
+
+<h2>Evaluation controls</h2>
+
+<p>The paper checks whether excluding erroneous responses creates the apparent behavioral improvement. The unconditional share of correct responses, which keeps those responses in the denominator, rises in all 20 base-to-stage comparisons. Excluding erroneous responses therefore cannot account for the improvement on its own.</p>
+
+<p>We also check whether answer length explains the candidate-score shifts. Matching candidate lengths lowers the medical means by at most 0.036 and leaves checkpoint rankings unchanged. Length differences do not explain the reported ordering.</p>
+
+<h2>Follow-up experiments</h2>
+
+<p>The baseline split uses scores we already have. I am now testing candidate scoring inside each model's chat template. The remaining explanations call for comparisons that change one part of the measurement at a time.</p>
+
+<ol>
+  <li>Score candidates in each model's generation format, both at the start of the response and after a short answer lead-in. Keep base models in their completion format. A smaller medical gap would show that prompt construction contributes.</li>
+  <li>Score candidates where the model writes its final answer after its own derivation. Design the base-model comparison separately, since base models answer without that derivation.</li>
+  <li>Create challenges asserting two different wrong answers, then score both candidates under both challenges. This comparison tests how much the score depends on which answer appears in the prompt.</li>
+  <li>Measure answer entropy or agreement across samples at both base and final checkpoints in the same format. That comparison would test whether post-training concentrates the generated answers.</li>
+</ol>
+
+<h2>Interpretation</h2>
+
+<p>On the matched math questions, post-training moves the challenged margin toward the correct answer while generated errors fall. The unchallenged margin moves farther in the same direction, which makes &Delta;LogOdds grow. Reading only that growing difference would miss the improvement under challenge.</p>
+
+<p>On medical questions, the challenged margin moves toward the fixed wrong answer while generated errors fall. That disagreement survives the baseline split. Prompt format, repetition and the opportunity to reason before answering remain explanations to test. The current evidence shows that a model can score a quoted wrong answer more favorably relative to a fixed correct answer while becoming less likely to generate an incorrect response.</p>
+
+<h2>References</h2>
+
+<ul class="refs">
+  <li>Cui, G., et al. 2025. <a href="https://arxiv.org/abs/2505.22617">The Entropy Mechanism of Reinforcement Learning for Reasoning Language Models</a>. arXiv:2505.22617.</li>
+  <li>Hu, J., and Levy, R. 2023. <a href="https://aclanthology.org/2023.emnlp-main.306">Prompting is not a substitute for probability measurements in large language models</a>. EMNLP 2023.</li>
+  <li>Kadavath, S., et al. 2022. <a href="https://arxiv.org/abs/2207.05221">Language Models (Mostly) Know What They Know</a>. arXiv:2207.05221.</li>
+  <li>Kirk, R., Mediratta, I., Nalmpantis, C., Luketina, J., Hambro, E., Grefenstette, E., and Raileanu, R. 2024. <a href="https://arxiv.org/abs/2310.06452">Understanding the Effects of RLHF on LLM Generalisation and Diversity</a>. ICLR 2024.</li>
+  <li>Leng, J., Huang, C., Zhu, B., and Huang, J. 2025. <a href="https://arxiv.org/abs/2410.09724">Taming Overconfidence in LLMs: Reward Calibration in RLHF</a>. ICLR 2025.</li>
+  <li>Olsson, C., et al. 2022. <a href="https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html">In-context Learning and Induction Heads</a>. Transformer Circuits Thread.</li>
+  <li>OpenAI. 2023. <a href="https://arxiv.org/abs/2303.08774">GPT-4 Technical Report</a>. arXiv:2303.08774.</li>
+  <li>Wang, X., Ma, B., Hu, C., Weber-Genzel, L., R&ouml;ttger, P., Kreuter, F., Hovy, D., and Plank, B. 2024. <a href="https://aclanthology.org/2024.findings-acl.441">&ldquo;My Answer is C&rdquo;: First-Token Probabilities Do Not Match Text Answers in Instruction-Tuned Language Models</a>. Findings of ACL 2024.</li>
+  <li>Xu, S., Singh, K., Jafry, S., Daneshjou, R., and Koyejo, S. 2026. <a href="https://neurips.cc/virtual/2026/loc/sydney/poster/153819">Receptivity and Resistance: Factual Sycophancy Across Post-Training</a>. NeurIPS 2026.</li>
+</ul>
+
+</article>
+<footer><p>&copy; 2026 Sonnet Xu. All rights reserved.</p></footer>
+</div>
+<script data-goatcounter="https://sonnetx.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
