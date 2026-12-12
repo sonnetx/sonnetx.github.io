@@ -68,7 +68,7 @@
 <h1>Measuring Reasoning Models Across Trajectories</h1>
 <p class="byline"><time datetime="2026-12-11">December 11, 2026</time></p>
 
-<p>In <a href="https://doi.org/10.1609/aies.v9i4.43348">a recent paper with Roxana Daneshjou</a>, I ask whether vision-language models in medicine know when they are wrong. Of the three models we test, the reasoning model R1-Onevision-7B has the worst match between its answer-token probabilities and its actual accuracy. On skin lesion classification, the non-reasoning model Qwen2.5-VL-7B gives better-calibrated probabilities, even though the two models share a backbone.</p>
+<p>In <a href="https://doi.org/10.1609/aies.v9i4.43348">a recent paper</a>, I ask whether vision-language models in medicine know when they are wrong. Of the three models we test, the reasoning model R1-Onevision-7B has the worst match between its answer-token probabilities and its actual accuracy. On skin lesion classification, the non-reasoning model Qwen2.5-VL-7B gives better-calibrated probabilities, even though the two models share a backbone.</p>
 
 <p><a href="https://arxiv.org/abs/2505.14489">Yoon et al. (2025)</a> report an apparent contradiction. They find reasoning models better calibrated than their non-reasoning counterparts in 33 of 36 settings. But the studies measure confidence differently. Yoon et al. ask models to state their confidence in the same generation as their reasoning and answer. I measure the probability of the answer token and, separately, ask for confidence in a second turn without the original reasoning.</p>
 
