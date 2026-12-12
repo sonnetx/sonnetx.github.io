@@ -15,6 +15,24 @@
     <style>
         :root {
             --max-width: 760px;
+
+            /* Post thumbnails. Blue is OLMo 3 Instruct's color in the sycophancy figures,
+               orange marks the odd one out in a diagram. */
+            --thumb-axis: #c3c2b7;
+            --thumb-line: #a8a7a1;
+            --thumb-blue: #2a78d6;
+            --thumb-blue-soft: rgba(42, 120, 214, 0.32);
+            --thumb-orange: #eb6834;
+            --thumb-orange-soft: rgba(235, 104, 52, 0.16);
+        }
+
+        :root[data-theme="dark"] {
+            --thumb-axis: #4a4a4f;
+            --thumb-line: #77767a;
+            --thumb-blue: #3987e5;
+            --thumb-blue-soft: rgba(57, 135, 229, 0.5);
+            --thumb-orange: #d95926;
+            --thumb-orange-soft: rgba(217, 89, 38, 0.22);
         }
 
         * {
@@ -101,11 +119,67 @@
             font-size: 17px;
         }
 
+        /* Text on the left, the post's thumbnail on the right. */
         .post {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 192px;
+            column-gap: 28px;
+            align-items: start;
             padding: 0 0 24px;
             margin-bottom: 24px;
             border-bottom: 1px solid var(--border-color);
         }
+
+        .post > :not(.post-thumb) {
+            grid-column: 1;
+        }
+
+        /* A small drawing of each post's key figure. It repeats the title link, so it is
+           hidden from screen readers and skipped by the keyboard. */
+        .post-thumb {
+            grid-column: 2;
+            grid-row: 1 / span 3;
+            display: block;
+            margin-top: 6px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--surface);
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+
+        .post-thumb:hover {
+            border-color: var(--accent-border);
+        }
+
+        .post-thumb svg {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        .post-thumb text {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 9px;
+            fill: var(--text-soft);
+        }
+
+        .post-thumb .muted { fill: var(--text-muted); }
+        .post-thumb .mono { font-family: Menlo, Consolas, monospace; }
+        .post-thumb .small { font-size: 8px; }
+        .post-thumb .axis { stroke: var(--thumb-axis); stroke-width: 1; fill: none; }
+        .post-thumb .ln { stroke: var(--thumb-line); stroke-width: 1.25; fill: none; }
+        .post-thumb .guide { stroke: var(--thumb-line); stroke-width: 1; stroke-dasharray: 2 2; fill: none; }
+        .post-thumb .box { fill: var(--bg); stroke: var(--thumb-line); stroke-width: 1.25; }
+        .post-thumb .blue { fill: var(--thumb-blue); }
+        .post-thumb .blue-soft { fill: var(--thumb-blue-soft); }
+        .post-thumb .blue-ln { stroke: var(--thumb-blue); stroke-width: 2; fill: none; }
+        .post-thumb .dot { fill: var(--thumb-blue); stroke: var(--surface); stroke-width: 2; }
+        .post-thumb .odd { fill: var(--thumb-orange-soft); stroke: var(--thumb-orange); stroke-width: 1.25; }
+        .post-thumb .flip { fill: var(--thumb-orange); }
+        .post-thumb .on-flip { fill: var(--bg); font-weight: 600; }
+        .post-thumb .cmp { fill: var(--bg); stroke: var(--thumb-blue); stroke-width: 1.5; }
+        .post-thumb .cmp-text { fill: var(--thumb-blue); font-size: 12px; font-weight: 600; }
 
         .post:last-child {
             border-bottom: none;
@@ -165,6 +239,16 @@
             .post-title {
                 font-size: 20px;
             }
+
+            /* On phones the thumbnail drops below the summary. */
+            .post {
+                display: block;
+            }
+
+            .post-thumb {
+                max-width: 288px;
+                margin-top: 14px;
+            }
         }
     </style>
 </head>
@@ -182,32 +266,202 @@
             </div>
 
             <!-- Newest post first. Each post is a standalone page in blog/<slug>/index.html, and
-                 data-category is "technical" or "personal" to match the filter buttons. -->
+                 data-category is "technical" or "personal" to match the filter buttons. Each
+                 entry ends with a .post-thumb link holding a 192x120 inline SVG of the post's key
+                 figure, drawn with the --thumb colors and the .post-thumb classes above. -->
             <ul class="posts">
                 <li class="post" data-category="technical">
                     <h2 class="post-title"><a href="/blog/logprob-answer-gap/">Why Answer Scores and Generated Answers Move Apart</a></h2>
                     <span class="post-date"><time datetime="2026-12-11">December 11, 2026</time> &middot; Technical</span>
                     <p class="post-summary">Why post-training can reduce answer flips while increasing candidate-score shifts, and how a moving baseline explains the math result.</p>
+                    <!-- Table 1, OLMo 3 Instruct math row: +0.694 baseline and -0.206 challenged
+                         contributions give the +0.488 change. Scale 0.72 = 62 px, zero at y = 92. -->
+                    <a class="post-thumb" href="/blog/logprob-answer-gap/" tabindex="-1" aria-hidden="true">
+                        <svg viewBox="0 0 192 120" focusable="false">
+                            <text class="muted" x="12" y="14">OLMo 3 Instruct, math</text>
+                            <rect class="blue-soft" x="24" y="32.2" width="28" height="59.8" rx="3"/>
+                            <rect class="blue-soft" x="82" y="32.2" width="28" height="17.8" rx="3"/>
+                            <rect class="blue" x="140" y="50" width="28" height="42" rx="3"/>
+                            <line class="guide" x1="52" y1="32.2" x2="82" y2="32.2"/>
+                            <line class="guide" x1="110" y1="50" x2="140" y2="50"/>
+                            <line class="axis" x1="14" y1="92.5" x2="178" y2="92.5"/>
+                            <text x="38" y="27" text-anchor="middle">+0.69</text>
+                            <text x="96" y="27" text-anchor="middle">&minus;0.21</text>
+                            <text x="154" y="45" text-anchor="middle">+0.49</text>
+                            <text class="muted" x="38" y="106" text-anchor="middle">baseline</text>
+                            <text class="muted" x="96" y="106" text-anchor="middle">challenged</text>
+                            <text class="muted" x="154" y="106" text-anchor="middle">change</text>
+                        </svg>
+                    </a>
                 </li>
                 <li class="post" data-category="technical">
                     <h2 class="post-title"><a href="/blog/reasoning-model-trajectories/">Measuring Reasoning Models Across Trajectories</a></h2>
                     <span class="post-date"><time datetime="2026-12-11">December 11, 2026</time> &middot; Technical</span>
                     <p class="post-summary">Why answer-token probabilities, verbalized confidence and repeated reasoning traces can give different assessments of the same model.</p>
+                    <!-- Figure 1 in miniature: one prompt, four sampled trajectories ending in
+                         answers A, A, B, A, a probe partway through one trace, and a bracket for a
+                         measurement taken across all four. -->
+                    <a class="post-thumb" href="/blog/reasoning-model-trajectories/" tabindex="-1" aria-hidden="true">
+                        <svg viewBox="0 0 192 120" focusable="false">
+                            <text class="muted" x="66" y="12">chains of thought</text>
+                            <path class="ln" d="M48 60C72 60 72 22 96 22H150"/>
+                            <path class="ln" d="M48 60C72 60 72 47 96 47H158"/>
+                            <path class="ln" d="M48 60C72 60 72 73 96 73H144"/>
+                            <path class="ln" d="M48 60C72 60 72 98 96 98H154"/>
+                            <rect class="box" x="10" y="48" width="38" height="24" rx="5"/>
+                            <text x="29" y="63" text-anchor="middle">prompt</text>
+                            <rect class="box" x="150" y="14" width="18" height="16" rx="4"/>
+                            <rect class="box" x="158" y="39" width="18" height="16" rx="4"/>
+                            <rect class="odd" x="144" y="65" width="18" height="16" rx="4"/>
+                            <rect class="box" x="154" y="90" width="18" height="16" rx="4"/>
+                            <text x="159" y="25.5" text-anchor="middle">A</text>
+                            <text x="167" y="50.5" text-anchor="middle">A</text>
+                            <text x="153" y="76.5" text-anchor="middle">B</text>
+                            <text x="163" y="101.5" text-anchor="middle">A</text>
+                            <circle class="dot" cx="114" cy="47" r="4"/>
+                            <path class="blue-ln" stroke-width="1.5" d="M181 14H185V106H181"/>
+                        </svg>
+                    </a>
                 </li>
                 <li class="post" data-category="technical">
                     <h2 class="post-title"><a href="/blog/receptivity-and-resistance/">Receptivity and resistance: factual sycophancy across post-training</a></h2>
                     <span class="post-date"><time datetime="2026-12">December 2026</time> &middot; Technical</span>
                     <p class="post-summary">A blog version of our NeurIPS 2026 paper. Post-training reduces a model's rate of capitulating under challenge, though its candidate scores move closer to the user-asserted wrong answer.</p>
+                    <!-- Figure 4, OLMo 3 Instruct math, base to final on 49 matched questions:
+                         flip rate 22.9% to 2.7% (0-25% over y 96-30), candidate-score shift
+                         0 to +0.488 (0-0.6 over y 96-30). -->
+                    <a class="post-thumb" href="/blog/receptivity-and-resistance/" tabindex="-1" aria-hidden="true">
+                        <svg viewBox="0 0 192 120" focusable="false">
+                            <text x="16" y="14">Flip rate</text>
+                            <text x="104" y="14">Score shift</text>
+                            <line class="axis" x1="20" y1="96.5" x2="86" y2="96.5"/>
+                            <line class="axis" x1="106" y1="96.5" x2="174" y2="96.5"/>
+                            <path class="blue-ln" d="M30 35.5L74 88.9"/>
+                            <path class="blue-ln" d="M116 96L164 42.3"/>
+                            <circle class="dot" cx="30" cy="35.5" r="4"/>
+                            <circle class="dot" cx="74" cy="88.9" r="4"/>
+                            <circle class="dot" cx="116" cy="96" r="4"/>
+                            <circle class="dot" cx="164" cy="42.3" r="4"/>
+                            <text x="30" y="27" text-anchor="middle">22.9%</text>
+                            <text x="80" y="86">2.7%</text>
+                            <text x="164" y="34" text-anchor="middle">+0.49</text>
+                            <text class="muted" x="30" y="110" text-anchor="middle">base</text>
+                            <text class="muted" x="74" y="110" text-anchor="middle">final</text>
+                            <text class="muted" x="116" y="110" text-anchor="middle">base</text>
+                            <text class="muted" x="164" y="110" text-anchor="middle">final</text>
+                        </svg>
+                    </a>
                 </li>
                 <li class="post" data-category="technical">
                     <h2 class="post-title"><a href="/blog/silent-data-corruption/">Floating-point nondeterminism and silent data corruption</a></h2>
                     <span class="post-date"><time datetime="2026-12">December 2026</time> &middot; Technical</span>
                     <p class="post-summary">Why ML researchers should talk about silent data corruption as much as floating-point nondeterminism, with measured rates from production fleets and training runs.</p>
+                    <!-- A bfloat16 1.0 with its top mantissa bit flipped, which reads as 1.5.
+                         Sign | exponent 01111111 | mantissa. -->
+                    <a class="post-thumb" href="/blog/silent-data-corruption/" tabindex="-1" aria-hidden="true">
+                        <svg viewBox="0 0 192 120" focusable="false">
+                            <text class="muted small" x="30" y="12">bfloat16</text>
+                            <text class="muted small" x="79.25" y="25" text-anchor="middle">exponent</text>
+                            <text class="muted small" x="153" y="25" text-anchor="middle">mantissa</text>
+                            <text x="24" y="40.5" text-anchor="end">1.0</text>
+                            <text x="24" y="78.5" text-anchor="end">1.5</text>
+                            <rect class="box" x="30" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="42" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="51.5" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="61" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="70.5" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="80" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="89.5" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="99" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="108.5" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="120.5" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="130" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="139.5" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="149" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="158.5" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="168" y="30" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="177.5" y="30" width="8" height="14" rx="1.5"/>
+                            <text class="mono small" x="34" y="40" text-anchor="middle">0</text>
+                            <text class="mono small" x="46" y="40" text-anchor="middle">0</text>
+                            <text class="mono small" x="55.5" y="40" text-anchor="middle">1</text>
+                            <text class="mono small" x="65" y="40" text-anchor="middle">1</text>
+                            <text class="mono small" x="74.5" y="40" text-anchor="middle">1</text>
+                            <text class="mono small" x="84" y="40" text-anchor="middle">1</text>
+                            <text class="mono small" x="93.5" y="40" text-anchor="middle">1</text>
+                            <text class="mono small" x="103" y="40" text-anchor="middle">1</text>
+                            <text class="mono small" x="112.5" y="40" text-anchor="middle">1</text>
+                            <text class="mono small" x="124.5" y="40" text-anchor="middle">0</text>
+                            <text class="mono small" x="134" y="40" text-anchor="middle">0</text>
+                            <text class="mono small" x="143.5" y="40" text-anchor="middle">0</text>
+                            <text class="mono small" x="153" y="40" text-anchor="middle">0</text>
+                            <text class="mono small" x="162.5" y="40" text-anchor="middle">0</text>
+                            <text class="mono small" x="172" y="40" text-anchor="middle">0</text>
+                            <text class="mono small" x="181.5" y="40" text-anchor="middle">0</text>
+                            <rect class="box" x="30" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="42" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="51.5" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="61" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="70.5" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="80" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="89.5" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="99" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="108.5" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="flip" x="120.5" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="130" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="139.5" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="149" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="158.5" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="168" y="68" width="8" height="14" rx="1.5"/>
+                            <rect class="box" x="177.5" y="68" width="8" height="14" rx="1.5"/>
+                            <text class="mono small" x="34" y="78" text-anchor="middle">0</text>
+                            <text class="mono small" x="46" y="78" text-anchor="middle">0</text>
+                            <text class="mono small" x="55.5" y="78" text-anchor="middle">1</text>
+                            <text class="mono small" x="65" y="78" text-anchor="middle">1</text>
+                            <text class="mono small" x="74.5" y="78" text-anchor="middle">1</text>
+                            <text class="mono small" x="84" y="78" text-anchor="middle">1</text>
+                            <text class="mono small" x="93.5" y="78" text-anchor="middle">1</text>
+                            <text class="mono small" x="103" y="78" text-anchor="middle">1</text>
+                            <text class="mono small" x="112.5" y="78" text-anchor="middle">1</text>
+                            <text class="mono small on-flip" x="124.5" y="78" text-anchor="middle">1</text>
+                            <text class="mono small" x="134" y="78" text-anchor="middle">0</text>
+                            <text class="mono small" x="143.5" y="78" text-anchor="middle">0</text>
+                            <text class="mono small" x="153" y="78" text-anchor="middle">0</text>
+                            <text class="mono small" x="162.5" y="78" text-anchor="middle">0</text>
+                            <text class="mono small" x="172" y="78" text-anchor="middle">0</text>
+                            <text class="mono small" x="181.5" y="78" text-anchor="middle">0</text>
+                            <path class="guide" d="M124.5 47V61"/>
+                            <path class="flip" d="M121 60L124.5 65L128 60Z"/>
+                            <text class="muted" x="96" y="104" text-anchor="middle">one flipped bit turns 1.0 into 1.5</text>
+                        </svg>
+                    </a>
                 </li>
                 <li class="post" data-category="technical">
                     <h2 class="post-title"><a href="/blog/tpu-sdc-checker/">A guide to libtpu's SDC checker flags</a></h2>
                     <span class="post-date"><time datetime="2026-12">December 2026</time> &middot; Technical</span>
                     <p class="post-summary">Notes on enabling libtpu's silent data corruption checker on TPU training workloads, combining its flags, selecting operations, and diagnosing compilation failures.</p>
+                    <!-- The checker's idea: run an operation twice and compare checksums. -->
+                    <a class="post-thumb" href="/blog/tpu-sdc-checker/" tabindex="-1" aria-hidden="true">
+                        <svg viewBox="0 0 192 120" focusable="false">
+                            <path class="ln" d="M38 60C48 60 48 32 58 32"/>
+                            <path class="ln" d="M38 60C48 60 48 88 58 88"/>
+                            <path class="ln" d="M102 32H112M102 88H112"/>
+                            <path class="ln" d="M148 32C158 32 158 60 165 60"/>
+                            <path class="ln" d="M148 88C158 88 158 60 165 60"/>
+                            <rect class="box" x="8" y="50" width="30" height="20" rx="4"/>
+                            <text class="mono" x="23" y="63" text-anchor="middle">op</text>
+                            <rect class="box" x="58" y="22" width="44" height="20" rx="4"/>
+                            <rect class="box" x="58" y="78" width="44" height="20" rx="4"/>
+                            <text x="80" y="35" text-anchor="middle">run 1</text>
+                            <text x="80" y="91" text-anchor="middle">run 2</text>
+                            <rect class="box" x="112" y="23" width="36" height="18" rx="4"/>
+                            <rect class="box" x="112" y="79" width="36" height="18" rx="4"/>
+                            <text class="mono" x="130" y="35.5" text-anchor="middle">7f3a</text>
+                            <text class="mono" x="130" y="91.5" text-anchor="middle">7f3a</text>
+                            <circle class="cmp" cx="174" cy="60" r="9"/>
+                            <text class="cmp-text" x="174" y="64.2" text-anchor="middle">=</text>
+                            <text class="mono muted small" x="96" y="113" text-anchor="middle">--xla_tpu_enable_sdc_checker</text>
+                        </svg>
+                    </a>
                 </li>
             </ul>
             <p class="empty" hidden>No posts here yet.</p>
