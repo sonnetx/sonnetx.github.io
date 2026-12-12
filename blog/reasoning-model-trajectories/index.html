@@ -1,0 +1,343 @@
+---
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<script src="/theme.js"></script>
+<meta name="description" content="Why answer-token probabilities, verbalized confidence and repeated reasoning traces can give different assessments of the same model.">
+<meta property="og:title" content="Measuring Reasoning Models Across Trajectories">
+<meta property="og:description" content="Why answer-token probabilities, verbalized confidence and repeated reasoning traces can give different assessments of the same model.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sonnetx.github.io/blog/reasoning-model-trajectories/">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://sonnetx.github.io/blog/reasoning-model-trajectories/">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4/fonts/remixicon.css">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/sidebar.css">
+<title>Measuring Reasoning Models Across Trajectories - Sonnet Xu</title>
+<style>
+  :root {
+    --max-width: 760px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 18px;
+    line-height: 1.8;
+    color: var(--text-color);
+    background: var(--bg);
+    padding: 40px 16px 80px;
+  }
+  .back { display: inline-block; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; margin-bottom: 18px; }
+  footer { margin-top: 80px; padding-top: 40px; border-top: 1px solid var(--border-color); text-align: center; color: var(--text-faint); font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .container { max-width: var(--max-width); margin: 0 auto; }
+  h1 { font-size: 36px; font-weight: normal; line-height: 1.25; margin-bottom: 12px; }
+  .byline { font-size: 15px; color: var(--text-muted); margin-bottom: 40px; }
+  h2 { font-size: 26px; font-weight: normal; line-height: 1.3; margin: 48px 0 16px; }
+  h3 { font-size: 20px; font-weight: normal; margin: 32px 0 8px; }
+  p { margin-bottom: 22px; }
+  a { color: var(--link-color); text-decoration: none; border-bottom: 1px solid transparent; transition: border-color 0.2s; }
+  a:hover { border-bottom-color: var(--link-color); }
+  ol, ul { margin: 0 0 24px 1.4em; }
+  li { margin-bottom: 8px; padding-left: 4px; }
+  figure { margin: 32px 0; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 15px; color: var(--text-muted); margin-top: 8px; }
+  .table-wrap { overflow-x: auto; margin: 24px 0 28px; }
+  table { border-collapse: collapse; font-size: 15px; line-height: 1.5; min-width: 560px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border-color); }
+  th { font-weight: bold; border-bottom: 1px solid var(--text-faint); }
+  td:first-child { color: var(--text-muted); white-space: nowrap; padding-right: 16px; }
+  .refs li { font-size: 15px; line-height: 1.6; }
+  @media (max-width: 600px) {
+    body { font-size: 17px; padding-top: 24px; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 23px; }
+  }
+</style>
+</head>
+<body>
+{% include sidebar.html active="blog" %}
+<div class="container">
+<article>
+<a class="back" href="/blog/"><i class="ri-arrow-left-line" aria-hidden="true"></i> Blog</a>
+
+<h1>Measuring Reasoning Models Across Trajectories</h1>
+<p class="byline"><time datetime="2026-12-11">December 11, 2026</time></p>
+
+<p>In <a href="https://doi.org/10.1609/aies.v9i4.43348">a recent paper with Roxana Daneshjou</a>, I ask whether vision-language models in medicine know when they are wrong. Of the three models we test, the reasoning model R1-Onevision-7B has the worst match between its answer-token probabilities and its actual accuracy. On skin lesion classification, the non-reasoning model Qwen2.5-VL-7B gives better-calibrated probabilities, even though the two models share a backbone.</p>
+
+<p><a href="https://arxiv.org/abs/2505.14489">Yoon et al. (2025)</a> report an apparent contradiction. They find reasoning models better calibrated than their non-reasoning counterparts in 33 of 36 settings. But the studies measure confidence differently. Yoon et al. ask models to state their confidence in the same generation as their reasoning and answer. I measure the probability of the answer token and, separately, ask for confidence in a second turn without the original reasoning.</p>
+
+<p>The difference matters because a reasoning model can become certain about an answer while writing its reasoning, even when the answer is wrong. A high probability for the final answer token tells us which answer follows from the text the model has already written. It does not necessarily tell us how likely that answer is to be correct.</p>
+
+<p>To measure a reasoning model, we therefore need to specify both what we read and when we read it. I start with the calibration disagreement, then connect it to a broader problem in evaluation and interpretability. A single answer, a completed reasoning trace and a set of independently sampled traces give us different evidence about the same model.</p>
+
+<h2>Confidence within and across reasoning traces</h2>
+
+<p>A <em>reasoning model</em> generates an extended chain of thought before its answer. A <em>reasoning trajectory</em> is one sampled chain of thought together with its final answer. Run the same prompt several times and the model can take different paths, sometimes reaching different answers. Every new token depends on the tokens already written, so an early choice can shape the rest of the trajectory.</p>
+
+<p>Imagine a model that reaches answer A in three runs and answer B in a fourth. At the end of each run, it might assign almost all its next-token probability to the answer that follows from that run's reasoning. The model would then look certain within each trajectory while disagreeing across trajectories. Agreement across runs, often called <em>self-consistency</em>, captures a different signal from the probability of one answer token. Neither signal guarantees correctness.</p>
+
+<p>R1-Onevision assigns a token probability above 0.99 to 46% of its skin lesion answers. Among those high-probability answers, 28.1% are wrong.</p>
+
+<p><em>Calibration</em> asks whether confidence matches accuracy. Among answers assigned 90% confidence, about 90% should be correct. Expected calibration error (ECE) summarizes the gaps between confidence and accuracy across confidence bins, so lower values are better. On skin lesions, R1-Onevision's ECE is 0.419, compared with 0.068 for Qwen2.5-VL.</p>
+
+<p><em>Discrimination</em> asks whether the confidence signal ranks correct answers above incorrect ones. The area under the receiver operating characteristic curve (AUROC) measures that ranking. A value of 0.5 indicates chance-level discrimination. Values below 0.5 indicate that the signal ranks answers in the wrong direction.</p>
+
+<p>A signal can rank answers usefully while assigning probabilities that are too high. On skin lesions, R1-Onevision has the best answer-token AUROC of the three models (0.690) and the worst ECE (0.419). Calling the model overconfident describes the calibration result. It does not mean that its token probabilities contain no information about correctness.</p>
+
+<p>Figure 1 shows several ways to measure a reasoning model. Some read a single position in a trace. Others compare complete runs or ask the model to report confidence after reasoning.</p>
+
+<figure>
+<svg viewBox="0 0 760 552" role="img" aria-label="Ways to measure reasoning and confidence" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="traj-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-quiet)"/></marker>
+  </defs>
+  <text x="24" y="30" font-size="15" font-weight="600" fill="var(--text-color)">Ways to measure reasoning and confidence</text>
+  <text x="24" y="50" font-size="11.5" fill="var(--text-muted)">One prompt and four sampled trajectories, each a chain of thought followed by an answer</text>
+
+  <rect x="24" y="170" width="96" height="48" rx="8" fill="none" stroke="var(--text-quiet)" stroke-width="1.25"/>
+  <text x="72" y="198" text-anchor="middle" font-weight="600" fill="var(--text-color)">Prompt</text>
+
+  <g fill="none" stroke="var(--text-quiet)" stroke-width="1.25">
+    <path d="M120 194C160 194 160 100 200 100H520"/>
+    <path d="M120 194C160 194 160 160 200 160H560"/>
+    <path d="M120 194C160 194 160 228 200 228H480"/>
+    <path d="M120 194C160 194 160 288 200 288H540"/>
+    <rect x="520" y="88" width="28" height="24" rx="6"/>
+    <rect x="560" y="148" width="28" height="24" rx="6"/>
+    <rect x="480" y="216" width="28" height="24" rx="6"/>
+    <rect x="540" y="276" width="28" height="24" rx="6"/>
+  </g>
+  <text x="208" y="92" font-size="11.5" fill="var(--text-muted)">chain of thought</text>
+  <g text-anchor="middle" font-weight="600" fill="var(--text-color)">
+    <text x="534" y="104">A</text>
+    <text x="574" y="164">A</text>
+    <text x="494" y="232">B</text>
+    <text x="554" y="292">A</text>
+  </g>
+
+  <g stroke="var(--link-color)" stroke-width="1.25">
+    <line x1="506" y1="86" x2="506" y2="100"/>
+    <path d="M596 88H604V300H596" fill="none"/>
+    <line x1="604" y1="194" x2="618" y2="194"/>
+    <line x1="320" y1="146" x2="320" y2="160"/>
+    <line x1="300" y1="214" x2="300" y2="228"/>
+    <line x1="516" y1="274" x2="516" y2="288"/>
+    <line x1="472" y1="354" x2="480" y2="354"/>
+  </g>
+  <circle cx="320" cy="160" r="3" fill="var(--link-color)"/>
+  <circle cx="300" cy="228" r="3" fill="var(--link-color)"/>
+
+  <path d="M300 228C300 248 310 256 328 256" fill="none" stroke="var(--text-quiet)" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#traj-arrow)"/>
+  <rect x="330" y="244" width="28" height="24" rx="6" fill="none" stroke="var(--text-quiet)" stroke-width="1.25"/>
+  <text x="344" y="260" text-anchor="middle" font-weight="600" fill="var(--text-color)">A</text>
+  <text x="366" y="260" font-size="11.5" fill="var(--text-muted)">forced answer</text>
+
+  <path d="M554 300V328" fill="none" stroke="var(--text-quiet)" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#traj-arrow)"/>
+  <rect x="480" y="330" width="148" height="48" rx="8" fill="none" stroke="var(--text-quiet)" stroke-width="1.25"/>
+  <text x="554" y="350" text-anchor="middle" font-weight="600" fill="var(--text-color)">Second turn</text>
+  <text x="554" y="366" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">sees only the label</text>
+
+  <g fill="var(--link-color)" fill-opacity="0.12" stroke="var(--link-color)" stroke-width="2">
+    <circle cx="506" cy="76" r="10"/>
+    <circle cx="628" cy="194" r="10"/>
+    <circle cx="320" cy="136" r="10"/>
+    <circle cx="300" cy="204" r="10"/>
+    <circle cx="462" cy="354" r="10"/>
+    <circle cx="516" cy="264" r="10"/>
+  </g>
+  <g text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text-color)">
+    <text x="506" y="80">1</text>
+    <text x="628" y="198">2</text>
+    <text x="320" y="140">3</text>
+    <text x="300" y="208">4</text>
+    <text x="462" y="358">5</text>
+    <text x="516" y="268">6</text>
+  </g>
+
+  <line x1="24" y1="396" x2="736" y2="396" stroke="var(--border-color)"/>
+  <g fill="var(--link-color)" fill-opacity="0.12" stroke="var(--link-color)" stroke-width="2">
+    <circle cx="36" cy="420" r="10"/>
+    <circle cx="36" cy="464" r="10"/>
+    <circle cx="36" cy="508" r="10"/>
+    <circle cx="404" cy="420" r="10"/>
+    <circle cx="404" cy="464" r="10"/>
+    <circle cx="404" cy="508" r="10"/>
+  </g>
+  <g text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text-color)">
+    <text x="36" y="424">1</text>
+    <text x="36" y="468">2</text>
+    <text x="36" y="512">3</text>
+    <text x="404" y="424">4</text>
+    <text x="404" y="468">5</text>
+    <text x="404" y="512">6</text>
+  </g>
+  <g font-weight="600" fill="var(--text-color)">
+    <text x="56" y="424">Answer-token probability</text>
+    <text x="56" y="468">Self-consistency and pass@k</text>
+    <text x="56" y="512">Probe at one position</text>
+    <text x="424" y="424">Free continuation or forced answer</text>
+    <text x="424" y="468">Second-turn confidence</text>
+    <text x="424" y="512">In-trace verbalized confidence</text>
+  </g>
+  <g font-size="11.5" fill="var(--text-muted)">
+    <text x="56" y="440">Probability of an answer token after reasoning</text>
+    <text x="56" y="484">Agreement or success across sampled trajectories</text>
+    <text x="56" y="528">A hidden state at a chosen point in the trace</text>
+    <text x="424" y="440">Let the trace run on, or demand the answer now</text>
+    <text x="424" y="484">A new turn that sees only the predicted label</text>
+    <text x="424" y="528">Stated at the end of its own reasoning</text>
+  </g>
+</svg>
+<figcaption>Figure 1. Six measurements of the same prompt, taken within or across reasoning trajectories.</figcaption>
+</figure>
+
+<p>We can read a token probability, ask for confidence in words, or compare answers across runs. We can also choose when to take the measurement and whether the original reasoning remains available. Changing any of those choices changes the quantity we observe.</p>
+
+<h2>Why the calibration studies differ</h2>
+
+<p>My paper and Yoon et al.'s differ in model size, task, confidence signal, response format and timing.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Design choice</th><th>Yoon et al. (2025)</th><th>My paper (Xu and Daneshjou, 2026)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Models</td><td>Six 32B text reasoning models and their instruct counterparts, including Qwen3-32B in both modes</td><td>R1-Onevision-7B and Qwen2.5-VL-7B on the same backbone, plus GPT-4o</td></tr>
+    <tr><td>Tasks</td><td>TriviaQA and NonambigQA (free-form), SuperGPQA and MMLU-Pro (multiple choice)</td><td>Binary classification of skin lesions (DDI) and chest X-rays (CheXpert)</td></tr>
+    <tr><td>Confidence format</td><td>Ten labeled probability bins of width 0.1</td><td>A percentage from 0 to 100</td></tr>
+    <tr><td>Confidence timing</td><td>In the same generation as the reasoning and answer</td><td>In a second turn containing only the predicted label</td></tr>
+    <tr><td>Signals compared</td><td>Verbalized confidence from reasoning and non-reasoning models</td><td>Verbalized confidence, answer-token probability and self-consistency</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Access to the original reasoning</h3>
+
+<p>Yoon et al.'s experiments give a reason to suspect that timing matters. Removing the chain of thought from R1-Distill-Qwen-32B raises its TriviaQA ECE from 0.042 to 0.150. Pruning its non-linear reasoning raises ECE to 0.161. My second-turn prompt also omits the original trace, although it does not reproduce either experiment. Those results support testing whether access to the reasoning improves R1-Onevision's verbalized confidence.</p>
+
+<p>The response format could contribute too. Yoon et al.'s appendix finds worse calibration with free numeric confidence than with confidence bins. My protocol asks for a percentage, while their main protocol offers ten bins. A comparison that changes both timing and format cannot tell us how much each choice contributes.</p>
+
+<h3>The confidence signal used as a baseline</h3>
+
+<p>Yoon et al. compare reasoning models with their counterparts' verbalized confidence. That baseline is highly concentrated for some models. Qwen2.5-32B-Instruct places over 80% of its TriviaQA answers in the 85% or 95% confidence bin. My study also measures answer-token probabilities, which Yoon et al. do not evaluate. A reasoning model can improve on a non-reasoning model's verbalized confidence while still falling short of its token probabilities.</p>
+
+<p>On chest X-rays, Qwen2.5-VL-7B's token probability is its only discriminative signal. Its 15 sampled answers agree on every case, so self-consistency cannot distinguish correct answers from mistakes and gives an AUROC of 0.500. R1-Onevision's token-probability AUROC falls below chance, to 0.341 for pneumonia and 0.436 for pleural effusion. Self-consistency is its best signal on those tasks, with AUROC up to 0.765.</p>
+
+<p>A narrower comparison points in the same direction as Yoon et al.'s result. Qwen2.5-VL gives a constant verbalized confidence of 0.95 on chest X-rays. R1-Onevision's verbalized confidence varies enough to discriminate somewhat, with AUROC of 0.625 for pneumonia and 0.525 for effusion. Those AUROC values describe ranking, however, and do not establish a calibration advantage.</p>
+
+<h3>Model size and perception</h3>
+
+<p>Yoon et al. report that the calibration advantage of reasoning grows with model size. Their 32B text models therefore provide a limited basis for predicting the behavior of a 7B vision-language model. The tasks differ as well. My models must interpret medical images. <a href="https://arxiv.org/abs/2505.21523">Liu et al. (2025)</a> find that eight multimodal reasoning models attend less to images than their Qwen2.5-VL backbones and hallucinate more on perception tasks. That result gives us another possible explanation for the gap.</p>
+
+<p>The studies therefore support a hypothesis, rather than establish a single explanation. Confidence measured after the model has committed to one answer, or without its original reasoning, may miss uncertainty that other measurements retain. Model size and task could also account for the disagreement.</p>
+
+<p>We can test the protocol hypothesis by rerunning R1-Onevision with confidence requested in the same generation as the answer. A separate comparison can replace percentages with Yoon et al.'s ten bins. Changing one choice at a time would show whether either change improves calibration. If a gap remains, those experiments would not identify its cause, but they would narrow the explanations that remain to be tested.</p>
+
+<h2>Evaluation across multiple trajectories</h2>
+
+<p>The calibration comparison illustrates a broader evaluation problem. One generation gives one outcome at one reasoning budget. It does not show how stable the outcome is, what other answers the model can produce, or how performance changes with more computation.</p>
+
+<h3>Variation across runs</h3>
+
+<p><a href="https://arxiv.org/abs/2504.07086">Hochlehnert et al. (2025)</a> rerun recent reasoning methods and find that many reported gains fall within the variation across random seeds of the DeepSeek-R1-Distill 1.5B baseline. A small accuracy gain from one run can therefore disappear when the same experiment is repeated.</p>
+
+<p><a href="https://arxiv.org/abs/2506.09501">Yuan et al. (2025)</a> show that batch size, GPU count, GPU type and precision can each change a reasoning model's output under bf16, a reduced-precision number format. The differences appear even with greedy decoding, which selects the most probable next token. A rounding difference can change an early token, after which the rest of the generation follows a different path. Reproducible comparisons need both repeated runs and a record of the numerical setup.</p>
+
+<h3>Success across repeated attempts</h3>
+
+<p><em>pass@k</em> measures the chance of obtaining at least one correct answer in k attempts. It asks a different question from the accuracy of one attempt. <a href="https://arxiv.org/abs/2504.13837">Yue et al. (2025)</a> find that models trained with reinforcement learning (RL) beat their base models at small k, while the base models score higher at large k. The authors interpret the crossover as RL making already-available successful trajectories more likely.</p>
+
+<p>Better performance on one attempt does not by itself show that training has enabled the model to solve problems it could never solve before. A pass@k curve helps distinguish frequent success from success that appears only after many attempts.</p>
+
+<h3>Reasoning budget and answer timing</h3>
+
+<p>More reasoning does not always improve the result. <a href="https://arxiv.org/abs/2507.14417">Gema et al. (2025)</a> construct tasks where accuracy falls as reasoning gets longer. <a href="https://arxiv.org/abs/2506.18183">Mei et al. (2026)</a> find that reasoning models become more overconfident on wrong answers as reasoning effort rises. Liu et al.'s RH-AUC metric evaluates perception accuracy across reasoning lengths rather than at one length.</p>
+
+<p>We also need to distinguish an imposed budget from the length a model chooses. A confused model may reason longer and answer incorrectly. An association between long traces and errors does not establish that extra reasoning causes those errors. Budget-controlled experiments test that claim more directly.</p>
+
+<p>Yoon et al. cut traces at 11 points and find that calibration improves as reasoning unfolds, a trend absent in their non-reasoning models. <a href="https://arxiv.org/abs/2604.06613">Wang and Zhu (2026)</a> find that forcing an answer from a partial trace loses 41 to 62 percentage points of accuracy compared with allowing the model to continue. Forcing an answer now and observing the answer after more reasoning measure different behavior.</p>
+
+<p>In my paper, GPT-4o's best-calibrated signal on skin lesions has a 2.6-fold ratio in calibration error across skin tones. An average improvement does not establish that every group benefits, so benchmark averages also need subgroup checks.</p>
+
+<h2>Interpretability along a trajectory</h2>
+
+<p>Interpretability asks which parts of a model's computation produce its behavior. For a reasoning model, the computation extends across many token-generation steps. Researchers therefore need to choose a unit of analysis, a point in the trace and a way to test whether a suspected mechanism changes the result. <a href="https://arxiv.org/abs/2601.19928">Hu et al. (2026)</a> survey this mechanistic work in more depth.</p>
+
+<h3>Reasoning steps and causal tests</h3>
+
+<p>A token-level explanation covers one step in a generation. To study a longer trace, <a href="https://arxiv.org/abs/2506.19143">Bogdan et al. (2025)</a> analyze sentences, while <a href="https://arxiv.org/abs/2510.07364">Venhoff et al. (2026)</a> analyze behaviors such as backtracking. Those larger units connect the analysis to recognizable parts of reasoning, but labeling them can introduce error.</p>
+
+<p>Researchers often use another language model to help. <a href="https://arxiv.org/abs/2601.05679">Ma et al. (2026)</a> use one to construct counterexamples for features identified by sparse autoencoders (SAEs), tools that decompose activations into candidate features. Yoon et al. use GPT-4.1 to remove hedging words or prune backtracking from traces. They hand-check 100 traces per condition because errors in the editing model can change the experiment.</p>
+
+<p>Testing whether a sentence matters also requires following its consequences. Ordinary gradients do not pass through discrete token sampling. Bogdan et al.'s Thought Anchors method instead resamples continuations that retain or replace a sentence, then compares the resulting answer distributions. Planning and backtracking sentences have the largest effects in their experiments. Each importance estimate requires many continuations, so the method shares the cost of evaluation across repeated runs.</p>
+
+<p>Interventions can depend on timing too. Venhoff et al. choose which steering vector to apply at each generation step and intervene on only a minority of tokens. Evaluating that intervention requires specifying both the change to the activations and when the change occurs.</p>
+
+<h3>Probe location and written reasoning</h3>
+
+<p>A <em>probe</em> is a model trained to read information from another model's hidden activations. In a reasoning trace, its location determines what information it can access. <a href="https://arxiv.org/abs/2504.05419">Zhang et al. (2025)</a> probe at intermediate answers and predict correctness with ECE below 0.1. <a href="https://arxiv.org/abs/2603.05488">Boppana et al. (2026)</a> probe partial traces and recover the final answer early enough to reduce generated tokens by up to 80% on MMLU at similar accuracy. <a href="https://arxiv.org/abs/2603.01437">Cox et al. (2026)</a> read the answer before the reasoning begins, with about 0.9 AUC on most of its tasks.</p>
+
+<p>Reading an answer from activations does not by itself show that the model has committed to that answer. <a href="https://arxiv.org/abs/2611.11892">When Answer Decodability Is Not a Decision</a> finds that probes placed shortly before a candidate answer partly detect its upcoming mention. Position controls help distinguish an answer the model is about to write from a decision that persists through the rest of the trace.</p>
+
+<p><a href="https://arxiv.org/abs/2505.05410">Chen et al. (2025)</a> plant hints in prompts and find that Claude 3.7 Sonnet acknowledges a hint it uses in 25% of cases, while DeepSeek-R1 does so in 39%. Boppana et al. find that probes recover stable internal answers early on easy MMLU questions even as the text continues deliberating. On harder GPQA-Diamond questions, the text tracks those internal signals more closely. A trace can provide evidence about the computation without fully describing it.</p>
+
+<h3>Controls for claims about reasoning mechanisms</h3>
+
+<p>Comparisons with a base model help identify what reasoning training changes. Zhang et al.'s correctness probe degrades substantially on models with short chains of thought. <a href="https://arxiv.org/abs/2503.18878">Galichin et al. (2026)</a> compare SAE features across models and report features present only in reasoning models. Venhoff et al. steer base models toward reasoning-model behavior and recover about 76% of the performance gap to RL-trained models without updating the weights. Their result complements Yue et al.'s pass@k comparison by testing how much reasoning behavior is already available in the base model.</p>
+
+<p>A feature associated with reasoning may still respond to superficial cues. Ma et al. find that inserting a few feature-associated tokens into non-reasoning text activates 45% to 90% of candidate reasoning features. Steering their top-ranked features does not improve benchmark scores. Causal tests therefore need controls for the words in the trace, as well as its apparent reasoning behavior.</p>
+
+<p>Benchmark variation limits the conclusions from steering too. Galichin et al. report a 2.2-percentage-point gain from amplifying reasoning features. Hochlehnert et al. find variation across seeds on small math benchmarks that often exceeds that size. The studies do not use an identical setup, but the comparison shows why a small steering gain needs evaluation over multiple seeds.</p>
+
+<h2>Measurement practices</h2>
+
+<p>The studies above suggest several practical checks when evaluating a reasoning model or testing an explanation of its behavior.</p>
+
+<ol>
+  <li>Specify the confidence signal, when it is measured and whether the original reasoning is available. Compare answer-token probability, verbalized confidence and self-consistency.</li>
+  <li>Report calibration and discrimination separately. A useful ranking can still be overconfident, and a below-chance ranking needs attention before recalibration.</li>
+  <li>Repeat evaluations across seeds and report the mean and spread. Record precision, GPU type and batch size.</li>
+  <li>Measure performance across reasoning budgets and repeated attempts. Use controlled budgets to test claims about reasoning length, and pass@k curves to test claims about what training adds.</li>
+  <li>Use a matched base model where possible. State whether the comparison uses separate models or one model in reasoning and non-reasoning modes.</li>
+  <li>Check probe positions, trace faithfulness and token-level confounds. Evaluate causal interventions across multiple continuations and seeds.</li>
+</ol>
+
+<p>On chest X-rays, R1-Onevision's answer-token probabilities rank incorrect answers above correct ones, while agreement across repeated runs gives its strongest confidence signal. The final token shows how firmly one run has settled on an answer. Repeated runs show whether the answer changes when the reasoning takes another path. A model can be certain about how to finish the reasoning it has written and still be uncertain about which reasoning to write.</p>
+
+<h2>References</h2>
+
+<ul class="refs">
+  <li>Bogdan, P. C., Macar, U., Nanda, N., and Conmy, A. 2025. <a href="https://arxiv.org/abs/2506.19143">Thought Anchors: Which LLM Reasoning Steps Matter?</a> arXiv:2506.19143.</li>
+  <li>Boppana et al. 2026. <a href="https://arxiv.org/abs/2603.05488">Reasoning Theater: Disentangling Model Beliefs from Chain-of-Thought</a>. ICML 2026.</li>
+  <li>Chen, Y., Benton, J., Radhakrishnan, A., et al. 2025. <a href="https://arxiv.org/abs/2505.05410">Reasoning Models Don't Always Say What They Think</a>. arXiv:2505.05410.</li>
+  <li>Cox, K., Kianersi, D., and Garriga-Alonso, A. 2026. <a href="https://arxiv.org/abs/2603.01437">Post-Hoc Reasoning in Chain of Thought: Decoding and Steering Pre-Committed Answers</a>. arXiv:2603.01437.</li>
+  <li>Galichin, A., et al. 2026. <a href="https://arxiv.org/abs/2503.18878">I Have Covered All the Bases Here: Interpreting Reasoning Features in Large Language Models via Sparse Autoencoders</a>. AAAI 2026.</li>
+  <li>Gema, A. P., Hägele, A., Chen, R., et al. 2025. <a href="https://arxiv.org/abs/2507.14417">Inverse Scaling in Test-Time Compute</a>. arXiv:2507.14417.</li>
+  <li>Han, H., Kim, J., and Jeon, S.-H. 2026. <a href="https://arxiv.org/abs/2611.11892">When Answer Decodability Is Not a Decision: Separating Final-Answer and Imminent-Emission Signals in Chain-of-Thought</a>. arXiv:2611.11892.</li>
+  <li>Hochlehnert, A., Bhatnagar, H., Udandarao, V., Albanie, S., Prabhu, A., and Bethge, M. 2025. <a href="https://arxiv.org/abs/2504.07086">A Sober Look at Progress in Language Model Reasoning: Pitfalls and Paths to Reproducibility</a>. COLM 2025.</li>
+  <li>Hu, Y., et al. 2026. <a href="https://arxiv.org/abs/2601.19928">Towards a Mechanistic Understanding of Large Reasoning Models: A Survey of Training, Inference, and Failures</a>. ACL 2026.</li>
+  <li>Liu, C., et al. 2025. <a href="https://arxiv.org/abs/2505.21523">More Thinking, Less Seeing? Assessing Amplified Hallucination in Multimodal Reasoning Models</a>. NeurIPS 2025.</li>
+  <li>Ma, G., Liang, Z., Chen, I. Y., and Sojoudi, S. 2026. <a href="https://arxiv.org/abs/2601.05679">Do Sparse Autoencoders Identify Reasoning Features in Language Models?</a> ICML 2026.</li>
+  <li>Mei, Z., Zhang, C., Yin, T., Lidard, J., Shorinwa, O., and Majumdar, A. 2026. <a href="https://arxiv.org/abs/2506.18183">Reasoning about Uncertainty: Do Reasoning Models Know When They Don't Know?</a> Findings of EACL 2026.</li>
+  <li>Venhoff, C., Arcuschin, I., Torr, P., Conmy, A., and Nanda, N. 2026. <a href="https://arxiv.org/abs/2510.07364">Base Models Know How to Reason, Thinking Models Learn When</a>. ICML 2026.</li>
+  <li>Wang, H., and Zhu, M. 2026. <a href="https://arxiv.org/abs/2604.06613">The Detection-Extraction Gap: Models Know the Answer Before They Can Say It</a>. arXiv:2604.06613.</li>
+  <li>Xu, S., and Daneshjou, R. 2026. <a href="https://doi.org/10.1609/aies.v9i4.43348">When Reasoning Hurts Confidence: Demographic Calibration of Vision-Language Models in Medicine</a>. AIES 2026.</li>
+  <li>Yoon, D., et al. 2025. <a href="https://arxiv.org/abs/2505.14489">Reasoning Models Better Express Their Confidence</a>. NeurIPS 2025.</li>
+  <li>Yuan, J., et al. 2025. <a href="https://arxiv.org/abs/2506.09501">Give Me FP32 or Give Me Death? Challenges and Solutions for Reproducible Reasoning</a>. arXiv:2506.09501.</li>
+  <li>Yue, Y., et al. 2025. <a href="https://arxiv.org/abs/2504.13837">Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?</a> NeurIPS 2025.</li>
+  <li>Zhang, A., et al. 2025. <a href="https://arxiv.org/abs/2504.05419">Reasoning Models Know When They're Right: Probing Hidden States for Self-Verification</a>. arXiv:2504.05419.</li>
+</ul>
+
+</article>
+<footer><p>&copy; 2026 Sonnet Xu. All rights reserved.</p></footer>
+</div>
+<script data-goatcounter="https://sonnetx.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
