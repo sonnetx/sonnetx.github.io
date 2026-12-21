@@ -251,15 +251,7 @@
     </style>
 </head>
 <body>
-    {% capture intro %}
-    <p class="sidebar-bio">
-        I'm an undergraduate studying computer science and math, advised by <a href="https://cs.stanford.edu/~sanmi/" target="_blank">Sanmi Koyejo</a>. I'm an active member of the <a href="https://daneshjoulab.com" target="_blank">Daneshjou Lab</a>.
-    </p>
-    <p class="sidebar-bio">
-        My research interests include LLM evaluations, fairness, explainability, and interpretability. I've recently started exploring a lot in compute.
-    </p>
-    {% endcapture %}
-    {% include sidebar.html active="home" intro=intro %}
+    {% include sidebar.html active="home" %}
 
     <div class="container">
         <main>

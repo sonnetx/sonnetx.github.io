@@ -147,23 +147,6 @@ html body {
     color: var(--link-color);
 }
 
-.sidebar-bio {
-    margin: 0 0 16px;
-    font-size: 15px;
-    line-height: 1.6;
-    color: var(--text-soft);
-}
-
-.sidebar-bio a {
-    color: var(--link-color);
-    border-bottom: 1px solid transparent;
-    transition: border-color 0.2s;
-}
-
-.sidebar-bio a:hover {
-    border-bottom-color: var(--link-color);
-}
-
 .sidebar-links {
     list-style: none;
     margin: 0;
