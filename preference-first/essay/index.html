@@ -1,0 +1,109 @@
+---
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <script src="/theme.js"></script>
+    <title>Preference-First Medical AI - Sonnet Xu</title>
+    <meta name="description" content="A research prototype that asks people about their priorities before comparing treatment options, with visible assumptions and evidence tied to its sources.">
+    <meta property="og:title" content="Preference-First Medical AI">
+    <meta property="og:description" content="Patient priorities before treatment rankings. An essay on the prototype, its evidence, and the planned evaluation.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://sonnetx.github.io/preference-first/essay/">
+    <meta property="article:author" content="Sonnet Xu">
+    <meta property="article:published_time" content="2026-12-21">
+    <meta name="twitter:card" content="summary">
+    <link rel="canonical" href="https://sonnetx.github.io/preference-first/essay/">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4/fonts/remixicon.css">
+    <link rel="stylesheet" href="/theme.css">
+    <link rel="stylesheet" href="/sidebar.css">
+    <style>
+        :root { --max-width: 760px; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 18px;
+            line-height: 1.8;
+            color: var(--text-color);
+            background: var(--bg);
+            padding: 40px 20px 80px;
+        }
+        .container { max-width: var(--max-width); margin: 0 auto; }
+        .back {
+            display: inline-block;
+            margin-bottom: 24px;
+            font: 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        h1 { font-size: 36px; font-weight: normal; line-height: 1.25; margin-bottom: 14px; }
+        .byline {
+            margin-bottom: 36px;
+            color: var(--text-muted);
+            font: 14px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        p { margin-bottom: 22px; }
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover { border-bottom-color: var(--link-color); }
+        a:focus-visible { outline: 2px solid var(--link-color); outline-offset: 4px; }
+        @media (max-width: 600px) {
+            body { font-size: 17px; padding: 24px 16px 56px; }
+            h1 { font-size: 30px; }
+        }
+        @media print {
+            html body { margin-left: 0; padding: 0; }
+            .site-sidebar, .back { display: none; }
+            body { color: #000; background: #fff; font-size: 12pt; }
+            a { color: inherit; }
+        }
+    </style>
+</head>
+<body>
+{% include sidebar.html active="projects" %}
+<main class="container">
+    <article aria-labelledby="essay-title">
+        <a class="back" href="/preference-first/"><i class="ri-arrow-left-line" aria-hidden="true"></i> Try the prototype</a>
+        <header>
+            <h1 id="essay-title">Preference-First Medical AI</h1>
+            <p class="byline">Sonnet Xu &middot; <time datetime="2026-12-21">December 21, 2026</time></p>
+        </header>
+
+        <p>A man deciding how to treat localized prostate cancer may have good reasons to choose monitoring, surgery, or radiotherapy. The ProtecT trial followed 1,643 men randomly assigned to those options. At fifteen years, prostate cancer deaths were uncommon in all three groups, with no statistically significant difference between them. Cancer spread was more common with monitoring, affecting 9.4 in 100 men compared with 4.7 after surgery. Surgery had other costs. At the six-month assessment, 46 in 100 men assigned to surgery used pads for urine leakage, compared with 4 or 5 in the other groups. (<a href="https://www.nejm.org/doi/full/10.1056/NEJMoa2214122">Hamdy et al., NEJM, 2023</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5134995/">Donovan et al., NEJM, 2016</a>)</p>
+
+        <p>The trial can describe those differences. It cannot tell a particular man how much avoiding cancer spread should matter relative to preserving urinary function. If an AI recommends a treatment before asking about his priorities, it accepts a trade-off on his behalf. He may reasonably assume the recommendation follows from the medical evidence alone, without realizing how much depends on a judgment about the life he wants to lead.</p>
+
+        <p>I built Preference-First Medical AI to make that judgment explicit. The prototype does not rank treatments until the user has described what matters to them and checked that the system understood. I started with the ProtecT evidence because the trade-offs are concrete and the options differ in ways that people could reasonably value differently.</p>
+
+        <p>The conversation asks one question at a time. Behind the interface, the engine tracks a range of possible priorities consistent with the answers so far. It chooses the next question according to how much the answer could clarify which treatment ranks first. The conversation stops when one option holds a stable lead under the model or after ten questions. A panel beside the conversation shows the current interpretation of each priority, including the uncertainty that remains.</p>
+
+        <p>Before seeing a comparison, the user reviews every inferred rating. They can correct a rating or exclude an option they would not consider. Changes require confirmation again. I wanted that review to be a real opportunity to correct the system, especially when the conversation produces a precise-looking interpretation of an uncertain answer.</p>
+
+        <p>After confirmation, the prototype combines the ratings with the trial rates using a weighted sum. The comparison shows the leading option, its main trade-off against the next option, and how often it stays first across the priorities still consistent with the user’s answers. Every number has a source quotation. A slider lets the user change a priority and see when the ranking changes. The browser version works without an account, and regression tests check that it produces the same calculations as the Python engine.</p>
+
+        <p>For the first decision, I entered the evidence by hand. Extending the system requires a way to collect evidence without letting a model fill gaps with plausible numbers. I built a pipeline that starts with a person’s description of their situation, identifies options and outcomes, and retrieves PubMed abstracts. A model extracts numerical claims alongside verbatim quotations. Code then checks that each quotation appears in the source and that the claimed number appears in the quotation.</p>
+
+        <p>An outcome enters the score only when every option has a verified rate. Partial evidence stays visible in words but does not affect the ranking. In an offline test using saved abstracts and a scripted model, the builder reproduces the hand-entered fifteen-year rates for cancer death, spread, and hormone therapy. It also rejects an invented bowel-outcome percentage. Those checks establish that the numbers occur in the cited text. They do not establish that the model interpreted the study correctly. I still need to run the model stages live and examine their performance across more decisions.</p>
+
+        <p>With Cosmos support, I plan to use the same framework to examine recommendations made without stated patient priorities. Given advice from a model, clinician, or guideline, the system would identify the range of priorities under which that advice ranks first. It would then explain the conditions in ordinary language.</p>
+
+        <p>The prostate example shows how that could work. Considering only cancer spread and pad use at six months, the prototype ranks surgery above monitoring when avoiding spread receives roughly nine times the weight of avoiding early leakage. The calculation leaves out other outcomes and compares different time horizons, so it cannot settle the treatment decision. It does make one assumption available for discussion. Across models and scenarios, the audit could show which patient priorities are compatible with their recommendations.</p>
+
+        <p>I also want to explore whether a person can carry priorities from one decision to another. Disease control, bodily function, and treatment burden recur across medical choices, although their meaning changes with the situation. A portable profile could give the next conversation a starting point. If a new answer conflicts with an earlier priority, the system should show the conflict and ask about it. People should be able to change their minds without the software silently replacing what they said before.</p>
+
+        <p>To evaluate the approach, I plan to recruit lay adults online and randomly assign them to a standard AI recommendation or the preference-first flow. Participants would work through two or three decisions with several medically valid options. Both groups would first complete the same brief assessment of their priorities. Neither assistant would receive those answers. The study would therefore measure what adaptive questioning and confirmation add after that shared assessment, rather than comparing the system with a completely unprimed control.</p>
+
+        <p>I will keep agreement with the AI separate from alignment with independently stated priorities. A participant who follows a recommendation has not necessarily exercised more independent judgment. At a two-week follow-up, participants would recall their earlier priorities and reasons before seeing the questions again. That order should help distinguish forgetting from a considered change of mind. I will preregister the analysis and report ownership, alignment, disagreement, and recall separately. I have not recruited participants, and I will seek IRB approval before doing so. The study will not involve patients receiving care or measure clinical outcomes.</p>
+
+        <p>My research at Stanford concerns trustworthy AI for healthcare, including evaluation, subgroup reliability, calibration, and interpretability. This project asks how that work should shape an interaction in which someone must make a personal decision. I want to test whether asking about values before offering a ranking helps people explain and endorse their choices, including choices that differ from the AI’s suggestion. The working prototype gives me a way to investigate that question. Grant funding would support the extensions and evaluation needed to find out whether the approach helps.</p>
+
+        <p>The <a href="/preference-first/">public demo</a> lets anyone try the conversation, review the inferred priorities, and inspect how the comparison changes when those priorities change.</p>
+    </article>
+</main>
+</body>
+</html>
