@@ -234,9 +234,7 @@
 <h1 class="page-title">A guide to libtpu's SDC checker flags</h1>
 <p class="byline">December 2026</p>
 
-<p>Recently, I've been really interested in silent data corruption (SDC) and have been exploring libtpu's SDC checker. I've used it on TPU training workloads to understand how it checks for hardware errors that produce wrong results without raising an error. This guide covers the flags I've used, how to combine them, and the problems I've run into.</p>
-
-<p>Google's <a href="https://github.com/google/ml-workload-debugging-wiki/blob/main/_wiki/playbooks/data-non-determinism-triage.md">public guide</a> explains the basic setup, but leaves some useful flags undocumented. The notes below mainly describe libtpu 0.0.42.1 on TPU v5e. I call out settings that depend on the TPU generation or require a newer library version.</p>
+<p>Recently, I've been really interested in silent data corruption (SDC) and have been exploring libtpu's SDC checker as I've been running some SDC experiments with TPUs. I've used it on TPU training workloads to understand how it checks for hardware errors that produce wrong results, even when nothing explicitly raises an error. As I've worked through the library, I've noticed that the documentation isn't that comprehensive. This guide covers some of the flags I've used and the problems I've run into. The notes below mainly describe my experiences with libtpu 0.0.42.1 on TPU v5e. I'll also call out settings that depend on the TPU generation or require a newer library version.</p>
 
 <h2 id="setup">Basic setup</h2>
 
@@ -248,23 +246,23 @@
 
 <h3 id="enable"><code class="flag">--xla_<wbr/>tpu_<wbr/>enable_<wbr/>sdc_<wbr/>checker</code></h3>
 
-<p>Set this flag to <code>true</code> to enable the checker. Google documents the default as <code>false</code>. By default, the checker repeats selected HLOs, the operations in XLA's high-level program, and compares checksums of their outputs. Both passes execute inside the same compiled kernel.</p>
+<p>To enable the checker, set this flag to <code>true</code>. The default is <code>false</code>. Once enabled, the checker repeats selected HLOs and compares checksums of their outputs. In the default setting, the repeated HLOs execute inside the same compiled kernel on the same hardware, which limits the types of errors the checker can catch. I explain why under <a href="#duplication">instruction duplication</a> below, and I'm writing up my current experiments on this in a separate post.</p>
 
-<p>The rerun skips asynchronous collectives and copies. It also skips in-place operations that overwrite inputs needed for the second pass, along with continuation fusions associated with unfinished collective transfers. Enabling the checker therefore does not mean that every operation gets repeated.</p>
+<p>The rerun also skips some operations. It skips asynchronous collectives and copies, since those start in one step and finish in a later one, and collectives also involve other chips, so the checker cannot run them twice inside one kernel. It also skips in-place operations that overwrite inputs needed for the second pass, since the second pass would then read different data and report a mismatch even on healthy hardware. Continuation fusions associated with unfinished collective transfers get skipped too, since they depend on a transfer that is still in progress and that the checker cannot repeat. So enabling the checker does not mean all your operations get repeated.</p>
 
 <h3 id="repeat-count"><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>repeat_<wbr/>count</code></h3>
 
-<p>This integer sets the number of extra passes. The default is <code>1</code>, so a selected HLO runs twice. A value of <code>2</code> makes it run three times. Set the value to <code>0</code> to disable the HLO rerun while using another mode, such as instruction duplication or NaN checking.</p>
+<p>This integer sets the number of extra passes. The default is <code>1</code>, so a selected HLO runs twice (1 + 1 = 2). For example, a value of <code>2</code> makes it run three (1 + 2 = 3) times. If you set the value to <code>0</code> it will disable the HLO rerun.</p>
 
-<p>Keep <code class="flag">--xla_<wbr/>tpu_<wbr/>enable_<wbr/>sdc_<wbr/>checker=true</code> even when the repeat count is zero. Duplication needs that flag too. If you disable the rerun without enabling another mode, libtpu produces no checker decisions.</p>
+<p>Keep <code class="flag">--xla_<wbr/>tpu_<wbr/>enable_<wbr/>sdc_<wbr/>checker=true</code> even when the repeat count is zero. Duplication needs that flag too. If you disable the rerun without enabling another mode, libtpu will not produce checker decisions.</p>
 
 <h3 id="halt"><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>halt_<wbr/>on_<wbr/>detection</code></h3>
 
-<p>Google documents a default of <code>true</code>, which stops execution after detection. Set the flag to <code>false</code> to request that libtpu log the mismatch and continue. I've used <code>false</code> in training runs, but have not triggered a mismatch to verify that behavior myself.</p>
+<p>For this flag, the default is <code>true</code>, which stops execution after detection. Set the flag to <code>false</code> to request that libtpu both log the mismatch and continue.</p>
 
 <h2 id="duplication">Instruction duplication</h2>
 
-<p>Instruction duplication copies selected matmul and vector instructions inside a kernel. On v5e, each matmul copy runs on a different matrix multiply unit (MXU) from its original. The default HLO rerun uses the same MXUs on both passes.</p>
+<p>Instruction duplication copies selected matmul and vector instructions inside a kernel. On v5e, each matmul copy runs on a different matrix multiply unit (MXU) from its original. This differs from the default HLO rerun, which uses the same MXUs on both passes.</p>
 
 <div aria-label="Diagram of the rerun and duplication modes" class="modes" role="figure">
 <div class="mode">
@@ -274,8 +272,8 @@
 <i aria-hidden="true" class="ri-arrow-right-line"></i>
 <div class="op added">operation<br/>second pass</div>
 </div>
-<p class="mode-how">Both passes run on the same core. The checker compares their output checksums.</p>
-<p class="mode-fault">The rerun skips transfers and in-place updates that it cannot repeat.</p>
+<p class="mode-how">Both passes run on the same core, with the checker comparing their output checksums.</p>
+<p class="mode-fault">The rerun skips transfers and in-place updates.</p>
 </div>
 <div class="mode">
 <div class="mode-name">Duplication</div>
@@ -284,13 +282,13 @@
 <i aria-hidden="true" class="ri-arrow-left-right-line"></i>
 <div class="op added">matmul copy<br/>MXU 1</div>
 </div>
-<p class="mode-how">The original and copied matmul run on different MXUs. The checker compares their results.</p>
-<p class="mode-fault">Duplication reaches in-place kernels, but some matmuls still receive no copy.</p>
+<p class="mode-how">The original and copied matmul run on different MXUs, then the checker compares their results.</p>
+<p class="mode-fault">Duplication reaches in-place kernels, but still skips some matmuls.</p>
 </div>
 </div>
 <p class="caption">TPU v5e. Orange marks added computation. Matmul copies use another MXU. Vector instructions run on the vector unit.</p>
 
-<p>A permanent defect can cause errors intermittently, so either mode can detect an error when the two computations disagree. If both rerun passes produce the same wrong result, their checksums can agree. Duplication can expose an error confined to the original MXU by computing the copy elsewhere.</p>
+<p>Permanent defects can cause errors intermittently, so either mode can detect an error in the case that two computations disagree. However, if both rerun passes produce the same wrong result, their checksums can agree. That's why duplication can be handy, as it will expose an error confined to the original MXU by computing the copy elsewhere.</p>
 
 <h3 id="matmul-duplication"><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>replicate_<wbr/>llo</code></h3>
 
@@ -311,21 +309,21 @@
 
 <h3 id="duplication-ratio"><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>duplicate_<wbr/>mxu_<wbr/>matmul_<wbr/>ratio</code></h3>
 
-<p>Use this flag to reduce the number of matmul copies. I've tested <code>0.5</code> and <code>0.25</code>. The value does not guarantee that the same fraction of all matmul instructions gets copied. In one base 1B build, <code>0.5</code> reduces the copied share from 62% to 33%. Measure runtime separately when choosing a setting.</p>
+<p>Use this flag to reduce the number of matmul copies. I've tested <code>0.5</code> and <code>0.25</code>. The value does not guarantee that the same fraction of all matmul instructions gets copied. You need to measure runtime separately when choosing a setting.</p>
 
 <h3 id="other-duplication-flags">Other duplication flags</h3>
 
-<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>duplicate_<wbr/>mxu_<wbr/>instructions</code>, <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>inject_<wbr/>mxu_<wbr/>sequences</code>, and <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>extra_<wbr/>llo_<wbr/>replica_<wbr/>count</code> do not enable duplication on their own. None adds copies with <code>sdc_replicate_llo</code> disabled. I have not established how the last two change an active duplication configuration.</p>
+<p><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>duplicate_<wbr/>mxu_<wbr/>instructions</code>, <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>inject_<wbr/>mxu_<wbr/>sequences</code>, and <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>extra_<wbr/>llo_<wbr/>replica_<wbr/>count</code> do not enable duplication on their own. None adds copies with <code>sdc_replicate_llo</code> disabled.</p>
 
 <h2 id="buffer-checks">Checksums and buffer checks</h2>
 
 <h3 id="checksum"><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>checksum_<wbr/>algo</code></h3>
 
-<p>The rerun uses an XOR checksum by default. Set <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>checksum_<wbr/>algo=siphash13</code> to use SipHash-1-3. The change preserves the set of checked HLOs but adds instructions. I have not measured its runtime cost.</p>
+<p>The rerun uses an XOR checksum by default. Set <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>checksum_<wbr/>algo=siphash13</code> to use SipHash-1-3. This change doesn't impact the set of HLOs that get checked, but it does add instructions, which has implications for its runtime cost.</p>
 
 <h3 id="double-checksum"><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>double_<wbr/>check_<wbr/>checksums</code></h3>
 
-<p>Set this flag to <code>true</code> to compute buffer checksums twice. With the HLO repeat count at zero, the compiler logs a <code>double-checksum</code> decision for every HLO, including asynchronous and in-place operations that the rerun skips.</p>
+<p>Set this flag to <code>true</code> to compute buffer checksums twice. With the HLO repeat count at zero, the compiler logs a <code>double-checksum</code> decision per HLO, including asynchronous and in-place operations that get skipped in rerun.</p>
 
 <p>To use repeated checksums without rerunning HLOs, use the following configuration.</p>
 
@@ -333,7 +331,7 @@
   --xla_tpu_sdc_check_repeat_count=0 \
   --xla_tpu_sdc_checker_double_check_checksums=true"</code></pre>
 
-<p>The mode compares reads of a buffer without recomputing its contents. It can expose a value that changes between reads, but a wrong value that stays unchanged can pass.</p>
+<p>This mode compares buffer reads without recomputation. It can help expose values that change between reads, but constant wrong values won't be flagged here.</p>
 
 <h3 id="nan-checks"><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>enable_<wbr/>nan_<wbr/>checking</code></h3>
 
@@ -343,30 +341,30 @@
   --xla_tpu_sdc_check_repeat_count=0 \
   --xla_tpu_sdc_checker_enable_nan_checking=true"</code></pre>
 
-<p>Intermediate NaNs and infinities can be intentional, such as values used for masking. A report from this mode therefore needs inspection before attributing it to a hardware fault.</p>
+<p>Intermediate NaNs and infinities can be intentional, such as values used for masking. So when you use this mode make sure to do some manual inspection before calling it a hardware fault.</p>
 
 <p>libtpu also warns that <code class="flag">--xla_<wbr/>tpu_<wbr/>detect_<wbr/>nan</code>, <code class="flag">--xla_<wbr/>tpu_<wbr/>detect_<wbr/>inf</code>, <code class="flag">--xla_<wbr/>tpu_<wbr/>detect_<wbr/>special_<wbr/>fp</code>, and <code class="flag">--xla_<wbr/>tpu_<wbr/>poison_<wbr/>padding</code> require the checker to be enabled.</p>
 
 <h3 id="input-checks"><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>inputs</code></h3>
 
-<p>Google documents this flag as enabling checks on HLO inputs as well as outputs. Set it to <code>true</code> to request those checks. My compilation tests confirm that the flag is accepted and leaves the selected HLOs unchanged, but I have not verified its detection behavior.</p>
+<p>Setting the flag to <code>true</code> enables checks on HLO inputs as well as outputs. </p>
 
-<p>The public guide also names <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>input_<wbr/>identical</code>. That name is rejected by libtpu 0.0.42.1 and 0.0.52. Check the spelling against your installed version rather than copying that flag from the guide.</p>
+<p>While the public guide also names <code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>check_<wbr/>input_<wbr/>identical</code>, that name is rejected by libtpu 0.0.42.1 and 0.0.52. So you might need to check the spelling against your locally installed version.</p>
 
 <h2 id="selection">Selecting operations</h2>
 
 <h3 id="name-filter"><code class="flag">--xla_<wbr/>tpu_<wbr/>sdc_<wbr/>checker_<wbr/>extra_<wbr/>filter</code></h3>
 
-<p>This flag selects HLOs by name for both reruns and duplication. Supply regular expressions separated by semicolons. A leading <code>-</code> excludes a match, while <code>+</code> includes one. The first matching rule wins. Once a filter is supplied, an HLO that matches no rule is excluded.</p>
+<p>This flag selects HLOs by name for both reruns and duplication. Supply regular expressions separated by semicolons. A leading <code>-</code> excludes a match, while <code>+</code> includes one. The first matching rule wins. Once a filter is supplied, any HLO that doesn't match a rule is excluded.</p>
 
 <p>For example, the following configuration excludes two named operations and includes every other eligible HLO.</p>
 
 <pre><code>export LIBTPU_INIT_ARGS="--xla_tpu_enable_sdc_checker=true \
   --xla_tpu_sdc_checker_extra_filter=-bitcast_add_fusion.53;-fusion.2029;+.*"</code></pre>
 
-<p>Replace those operation names with the names from your compiler log. Keep the final <code>+.*</code> if your intent is to check everything except the exclusions. Without it, the filter above checks nothing. A rule such as <code>.*;-a</code> also fails to exclude <code>a</code>, because the first rule already includes it.</p>
+<p>Replace those operation names with the names from your compiler log. Keep the final <code>+.*</code> if your intent is to check everything except the exclusions. For example, a rule such as <code>.*;-a</code> fails to exclude <code>a</code>, as the first rule already includes it.</p>
 
-<p>Filters only select among operations the mode can handle. An inclusion rule does not make an asynchronous operation eligible for an HLO rerun.</p>
+<p>Filters only select among operations that are handled by the mode. An inclusion rule does not make an asynchronous operation eligible for an HLO rerun.</p>
 
 <h3 id="aliasing"><code class="flag">--xla_<wbr/>tpu_<wbr/>disable_<wbr/>aliasing_<wbr/>extra_<wbr/>filter</code></h3>
 
@@ -401,7 +399,7 @@ HLO is NOT instrumented (HLO rerun) :: &lt;reason&gt; :: &lt;name&gt;</code></pr
   --xla_jf_dump_llo_text=true \
   --xla_jf_dump_llo_pass_label_regex=final"</code></pre>
 
-<p>Duplication adds the tag <code>(sdc-replica)</code> to copied instructions in the final dump. Use that tag to check for copies. A kernel can contain both copied and uncopied matmuls, even when its log says duplication is enabled.</p>
+<p>Duplication adds the tag <code>(sdc-replica)</code> to copied instructions in the final dump. Use that tag to check for copies. Kernels can contain both copied and uncopied matmuls, even when the log says duplication is enabled.</p>
 
 <h3 id="duplication-failures">Duplication failures</h3>
 

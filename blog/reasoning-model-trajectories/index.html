@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
 <script src="/theme.js"></script>
-<meta name="description" content="Why answer-token probabilities, verbalized confidence and repeated reasoning traces can give different assessments of the same model.">
+<meta name="description" content="What changes, and doesn't, with reasoning models">
 <meta property="og:title" content="Measuring Reasoning Models Across Trajectories">
-<meta property="og:description" content="Why answer-token probabilities, verbalized confidence and repeated reasoning traces can give different assessments of the same model.">
+<meta property="og:description" content="What changes, and doesn't, with reasoning models">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://sonnetx.github.io/blog/reasoning-model-trajectories/">
 <meta name="twitter:card" content="summary">
@@ -68,29 +68,31 @@
 <h1>Measuring Reasoning Models Across Trajectories</h1>
 <p class="byline"><time datetime="2026-12-11">December 11, 2026</time></p>
 
-<p>In <a href="https://doi.org/10.1609/aies.v9i4.43348">a recent paper</a>, I ask whether vision-language models in medicine know when they are wrong. Of the three models we test, the reasoning model R1-Onevision-7B has the worst match between its answer-token probabilities and its actual accuracy. On skin lesion classification, the non-reasoning model Qwen2.5-VL-7B gives better-calibrated probabilities, even though the two models share a backbone.</p>
+<p>In <a href="https://doi.org/10.1609/aies.v9i4.43348">a recent paper</a>, I measure calibration in vision-language models for medicine. Among the models we test, the reasoning model R1-Onevision-7B has the worst match between its answer-token probabilities and its actual accuracy, compared to the non-reasoning counterpart Qwen2.5-VL-7B, which gives better-calibrated probabilities, even though the two models share a backbone. More broadly, I've been quite interested in reasoning models and how the way we evaluate and assess them differs from their non-reasoning counterparts. I've been interested in what this means for post-training these models.</p>
 
-<p><a href="https://arxiv.org/abs/2505.14489">Yoon et al. (2025)</a> report an apparent contradiction. They find reasoning models better calibrated than their non-reasoning counterparts in 33 of 36 settings. But the studies measure confidence differently. Yoon et al. ask models to state their confidence in the same generation as their reasoning and answer. I measure the probability of the answer token and, separately, ask for confidence in a second turn without the original reasoning.</p>
+<p>For example, a relevant piece that came across my radar was <a href="https://arxiv.org/abs/2505.14489">Yoon et al. (2025)</a>, which reports an apparent contradiction. They find reasoning models better calibrated than their non-reasoning counterparts in 33 of 36 settings. If you look more into it, you'll find that the studies measure confidence differently. Yoon et al. use verbalized confidence in the same generation as their reasoning and answer. I measure the probability of the answer token and, separately, ask for confidence in a second turn without the original reasoning.</p>
 
-<p>The difference matters because a reasoning model can become certain about an answer while writing its reasoning, even when the answer is wrong. A high probability for the final answer token tells us which answer follows from the text the model has already written. It does not necessarily tell us how likely that answer is to be correct.</p>
+<p>Small (if you call it that) differences matter because reasoning models can gain confidence in an answer through writing its reasoning process, even when the answer is wrong. A high probability for the final answer token follows from the text the model has already written, and less so the extent to which the answer is correct.</p>
 
-<p>To measure a reasoning model, we therefore need to specify both what we read and when we read it. I start with the calibration disagreement, then connect it to a broader problem in evaluation and interpretability. A single answer, a completed reasoning trace and a set of independently sampled traces give us different evidence about the same model.</p>
+<p>To measure a reasoning model, specifying the when and what of metrics is crucial. This blog dives into calibration disagreement, and then attempts to connect it to a broader problem in evaluation and interpretability. A single answer, a completed reasoning trace and a set of independently sampled traces give us different evidence about the same model.</p>
 
 <h2>Confidence within and across reasoning traces</h2>
 
-<p>A <em>reasoning model</em> generates an extended chain of thought before its answer. A <em>reasoning trajectory</em> is one sampled chain of thought together with its final answer. Run the same prompt several times and the model can take different paths, sometimes reaching different answers. Every new token depends on the tokens already written, so an early choice can shape the rest of the trajectory.</p>
+<p>A <em>reasoning model</em> generates an extended chain of thought before its answer. A <em>reasoning trajectory</em> is a sampled chain of thought plus its final answer. Running the same prompt several times doesn't guarantee the same path, and sometimes reaches different answers. Since new tokens depend on the previously written tokens, early choices materially shape the rest of the trajectory.</p>
 
-<p>Imagine a model that reaches answer A in three runs and answer B in a fourth. At the end of each run, it might assign almost all its next-token probability to the answer that follows from that run's reasoning. The model would then look certain within each trajectory while disagreeing across trajectories. Agreement across runs, often called <em>self-consistency</em>, captures a different signal from the probability of one answer token. Neither signal guarantees correctness.</p>
+<p>Imagine a model that reaches answer A in three runs and answer B in a fourth. At the end of each run, it might assign almost all its next-token probability to the answer that follows from that run's reasoning. The model would then look certain within each trajectory though it disagrees across trajectories. Agreement across runs, often called <em>self-consistency</em>, captures a different signal from the probability of one answer token. Neither signal guarantees correctness.</p>
 
-<p>R1-Onevision assigns a token probability above 0.99 to 46% of its skin lesion answers. Among those high-probability answers, 28.1% are wrong.</p>
+<p>For example, in our paper we find that R1-Onevision assigns a token probability above 0.99 to 46% of its skin lesion answers. But, among those high-probability answers, 28.1% are wrong.</p>
 
 <p><em>Calibration</em> asks whether confidence matches accuracy. Among answers assigned 90% confidence, about 90% should be correct. Expected calibration error (ECE) summarizes the gaps between confidence and accuracy across confidence bins, so lower values are better. On skin lesions, R1-Onevision's ECE is 0.419, compared with 0.068 for Qwen2.5-VL.</p>
 
-<p><em>Discrimination</em> asks whether the confidence signal ranks correct answers above incorrect ones. The area under the receiver operating characteristic curve (AUROC) measures that ranking. A value of 0.5 indicates chance-level discrimination. Values below 0.5 indicate that the signal ranks answers in the wrong direction.</p>
+<p>To compute ECE, we sort predictions into bins by confidence, take the gap between average confidence and accuracy in each bin, and average those gaps weighted by how many predictions fall in each bin (<a href="https://ojs.aaai.org/index.php/AAAI/article/view/9602">Naeini et al., 2015</a>). <a href="https://arxiv.org/abs/1706.04599">Guo et al. (2017)</a> brought ECE into wide use for neural networks and showed that modern deep networks tend to be overconfident. A reliability diagram plots the same bins, with accuracy against confidence, so perfectly calibrated models sit on the diagonal. ECE also has known weaknesses. Its value depends on the number of bins, and bins with few predictions make it noisy. <a href="https://arxiv.org/abs/1904.01685">Nixon et al. (2019)</a> compare binning schemes and propose adaptive bins, and <a href="https://arxiv.org/abs/1909.10155">Kumar et al. (2019)</a> show that binned estimates can understate the true calibration error.</p>
 
-<p>A signal can rank answers usefully while assigning probabilities that are too high. On skin lesions, R1-Onevision has the best answer-token AUROC of the three models (0.690) and the worst ECE (0.419). Calling the model overconfident describes the calibration result. It does not mean that its token probabilities contain no information about correctness.</p>
+<p><em>Discrimination</em> measures whether confidence signals rank correct answers above incorrect ones. The area under the receiver operating characteristic curve (AUROC) is a common way to measure that ranking. A value of 0.5 indicates chance-level discrimination. Values below 0.5 indicate that the signal ranks answers in the wrong direction.</p>
 
-<p>Figure 1 shows several ways to measure a reasoning model. Some read a single position in a trace. Others compare complete runs or ask the model to report confidence after reasoning.</p>
+<p>Though a particular signal may rank answers usefully, the assigned probabilities could still be too high. For example, we found that on skin lesions, R1-Onevision has the best answer-token AUROC of the three models (0.690) and the worst ECE (0.419). This is a good reminder that just because the model is overconfident (the calibration result), it does not mean that its token probabilities aren't useful information about correctness.</p>
+
+<p>Figure 1 shows several ways to measure a reasoning model. </p>
 
 <figure>
 <svg viewBox="0 0 760 552" role="img" aria-label="Ways to measure reasoning and confidence" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
@@ -194,14 +196,14 @@
     <text x="424" y="528">Stated at the end of its own reasoning</text>
   </g>
 </svg>
-<figcaption>Figure 1. Six measurements of the same prompt, taken within or across reasoning trajectories.</figcaption>
+<figcaption>Figure 1. Six different measurements of the same prompt.</figcaption>
 </figure>
 
 <p>We can read a token probability, ask for confidence in words, or compare answers across runs. We can also choose when to take the measurement and whether the original reasoning remains available. Changing any of those choices changes the quantity we observe.</p>
 
 <h2>Why the calibration studies differ</h2>
 
-<p>My paper and Yoon et al.'s differ in model size, task, confidence signal, response format and timing.</p>
+<p>My paper and Yoon et al.'s differ on most of these choices, as well as on model size and task.</p>
 
 <div class="table-wrap">
 <table>
@@ -218,27 +220,9 @@
 </table>
 </div>
 
-<h3>Access to the original reasoning</h3>
+<p>Their own ablations suggest that timing matters. Removing the chain of thought from R1-Distill-Qwen-32B raises its TriviaQA ECE from 0.042 to 0.150, and my second-turn prompt also leaves out the original trace. Model size and modality could matter as well. The calibration advantage they report grows with model size, and <a href="https://arxiv.org/abs/2505.21523">Liu et al. (2025)</a> find that multimodal reasoning models attend less to images than their Qwen2.5-VL backbones. Rerunning R1-Onevision with confidence requested in the same generation as the answer, and then with ten bins instead of a percentage, would separate the effects of timing and format.</p>
 
-<p>Yoon et al.'s experiments give a reason to suspect that timing matters. Removing the chain of thought from R1-Distill-Qwen-32B raises its TriviaQA ECE from 0.042 to 0.150. Pruning its non-linear reasoning raises ECE to 0.161. My second-turn prompt also omits the original trace, although it does not reproduce either experiment. Those results support testing whether access to the reasoning improves R1-Onevision's verbalized confidence.</p>
-
-<p>The response format could contribute too. Yoon et al.'s appendix finds worse calibration with free numeric confidence than with confidence bins. My protocol asks for a percentage, while their main protocol offers ten bins. A comparison that changes both timing and format cannot tell us how much each choice contributes.</p>
-
-<h3>The confidence signal used as a baseline</h3>
-
-<p>Yoon et al. compare reasoning models with their counterparts' verbalized confidence. That baseline is highly concentrated for some models. Qwen2.5-32B-Instruct places over 80% of its TriviaQA answers in the 85% or 95% confidence bin. My study also measures answer-token probabilities, which Yoon et al. do not evaluate. A reasoning model can improve on a non-reasoning model's verbalized confidence while still falling short of its token probabilities.</p>
-
-<p>On chest X-rays, Qwen2.5-VL-7B's token probability is its only discriminative signal. Its 15 sampled answers agree on every case, so self-consistency cannot distinguish correct answers from mistakes and gives an AUROC of 0.500. R1-Onevision's token-probability AUROC falls below chance, to 0.341 for pneumonia and 0.436 for pleural effusion. Self-consistency is its best signal on those tasks, with AUROC up to 0.765.</p>
-
-<p>A narrower comparison points in the same direction as Yoon et al.'s result. Qwen2.5-VL gives a constant verbalized confidence of 0.95 on chest X-rays. R1-Onevision's verbalized confidence varies enough to discriminate somewhat, with AUROC of 0.625 for pneumonia and 0.525 for effusion. Those AUROC values describe ranking, however, and do not establish a calibration advantage.</p>
-
-<h3>Model size and perception</h3>
-
-<p>Yoon et al. report that the calibration advantage of reasoning grows with model size. Their 32B text models therefore provide a limited basis for predicting the behavior of a 7B vision-language model. The tasks differ as well. My models must interpret medical images. <a href="https://arxiv.org/abs/2505.21523">Liu et al. (2025)</a> find that eight multimodal reasoning models attend less to images than their Qwen2.5-VL backbones and hallucinate more on perception tasks. That result gives us another possible explanation for the gap.</p>
-
-<p>The studies therefore support a hypothesis, rather than establish a single explanation. Confidence measured after the model has committed to one answer, or without its original reasoning, may miss uncertainty that other measurements retain. Model size and task could also account for the disagreement.</p>
-
-<p>We can test the protocol hypothesis by rerunning R1-Onevision with confidence requested in the same generation as the answer. A separate comparison can replace percentages with Yoon et al.'s ten bins. Changing one choice at a time would show whether either change improves calibration. If a gap remains, those experiments would not identify its cause, but they would narrow the explanations that remain to be tested.</p>
+<p>The choice of signal also matters within my own study. On chest X-rays, Qwen2.5-VL-7B's token probability is its only discriminative signal. Its 15 sampled answers agree on every case, so self-consistency cannot distinguish correct answers from mistakes and gives an AUROC of 0.500. R1-Onevision's token-probability AUROC falls below chance, to 0.341 for pneumonia and 0.436 for pleural effusion. Self-consistency is its best signal on those tasks, with AUROC up to 0.765. R1-Onevision's verbalized confidence also varies enough to rank answers somewhat (AUROC 0.625 for pneumonia and 0.525 for effusion), while Qwen2.5-VL reports a constant 0.95.</p>
 
 <h2>Evaluation across multiple trajectories</h2>
 
@@ -320,12 +304,16 @@
   <li>Cox, K., Kianersi, D., and Garriga-Alonso, A. 2026. <a href="https://arxiv.org/abs/2603.01437">Post-Hoc Reasoning in Chain of Thought: Decoding and Steering Pre-Committed Answers</a>. arXiv:2603.01437.</li>
   <li>Galichin, A., et al. 2026. <a href="https://arxiv.org/abs/2503.18878">I Have Covered All the Bases Here: Interpreting Reasoning Features in Large Language Models via Sparse Autoencoders</a>. AAAI 2026.</li>
   <li>Gema, A. P., Hägele, A., Chen, R., et al. 2025. <a href="https://arxiv.org/abs/2507.14417">Inverse Scaling in Test-Time Compute</a>. arXiv:2507.14417.</li>
+  <li>Guo, C., Pleiss, G., Sun, Y., and Weinberger, K. Q. 2017. <a href="https://arxiv.org/abs/1706.04599">On Calibration of Modern Neural Networks</a>. ICML 2017.</li>
   <li>Han, H., Kim, J., and Jeon, S.-H. 2026. <a href="https://arxiv.org/abs/2611.11892">When Answer Decodability Is Not a Decision: Separating Final-Answer and Imminent-Emission Signals in Chain-of-Thought</a>. arXiv:2611.11892.</li>
   <li>Hochlehnert, A., Bhatnagar, H., Udandarao, V., Albanie, S., Prabhu, A., and Bethge, M. 2025. <a href="https://arxiv.org/abs/2504.07086">A Sober Look at Progress in Language Model Reasoning: Pitfalls and Paths to Reproducibility</a>. COLM 2025.</li>
   <li>Hu, Y., et al. 2026. <a href="https://arxiv.org/abs/2601.19928">Towards a Mechanistic Understanding of Large Reasoning Models: A Survey of Training, Inference, and Failures</a>. ACL 2026.</li>
+  <li>Kumar, A., Liang, P., and Ma, T. 2019. <a href="https://arxiv.org/abs/1909.10155">Verified Uncertainty Calibration</a>. NeurIPS 2019.</li>
   <li>Liu, C., et al. 2025. <a href="https://arxiv.org/abs/2505.21523">More Thinking, Less Seeing? Assessing Amplified Hallucination in Multimodal Reasoning Models</a>. NeurIPS 2025.</li>
   <li>Ma, G., Liang, Z., Chen, I. Y., and Sojoudi, S. 2026. <a href="https://arxiv.org/abs/2601.05679">Do Sparse Autoencoders Identify Reasoning Features in Language Models?</a> ICML 2026.</li>
   <li>Mei, Z., Zhang, C., Yin, T., Lidard, J., Shorinwa, O., and Majumdar, A. 2026. <a href="https://arxiv.org/abs/2506.18183">Reasoning about Uncertainty: Do Reasoning Models Know When They Don't Know?</a> Findings of EACL 2026.</li>
+  <li>Naeini, M. P., Cooper, G. F., and Hauskrecht, M. 2015. <a href="https://ojs.aaai.org/index.php/AAAI/article/view/9602">Obtaining Well Calibrated Probabilities Using Bayesian Binning</a>. AAAI 2015.</li>
+  <li>Nixon, J., Dusenberry, M. W., Zhang, L., Jerfel, G., and Tran, D. 2019. <a href="https://arxiv.org/abs/1904.01685">Measuring Calibration in Deep Learning</a>. CVPR Workshops 2019.</li>
   <li>Venhoff, C., Arcuschin, I., Torr, P., Conmy, A., and Nanda, N. 2026. <a href="https://arxiv.org/abs/2510.07364">Base Models Know How to Reason, Thinking Models Learn When</a>. ICML 2026.</li>
   <li>Wang, H., and Zhu, M. 2026. <a href="https://arxiv.org/abs/2604.06613">The Detection-Extraction Gap: Models Know the Answer Before They Can Say It</a>. arXiv:2604.06613.</li>
   <li>Xu, S., and Daneshjou, R. 2026. <a href="https://doi.org/10.1609/aies.v9i4.43348">When Reasoning Hurts Confidence: Demographic Calibration of Vision-Language Models in Medicine</a>. AIES 2026.</li>

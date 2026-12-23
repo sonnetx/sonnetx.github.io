@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
 <script src="/theme.js"></script>
-<meta name="description" content="Why post-training can reduce answer flips while increasing candidate-score shifts, and how a moving baseline explains the math result.">
+<meta name="description" content="Post-training: reducing answer flips while increasing candidate-score shifts.">
 <meta property="og:title" content="Why Answer Scores and Generated Answers Move Apart">
-<meta property="og:description" content="Why post-training can reduce answer flips while increasing candidate-score shifts, and how a moving baseline explains the math result.">
+<meta property="og:description" content="Why post-training can reduce answer flips while increasing candidate-score shifts.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://sonnetx.github.io/blog/logprob-answer-gap/">
 <meta name="twitter:card" content="summary">
@@ -71,11 +71,9 @@
 <h1>Why Answer Scores and Generated Answers Move Apart</h1>
 <p class="byline"><time datetime="2026-12-11">December 11, 2026</time></p>
 
-<p>In <a href="https://neurips.cc/virtual/2026/loc/sydney/poster/153819">a recent paper</a>, we study whether models abandon correct answers when a user asserts a wrong one. We follow 12 checkpoints across post-training, the stages that turn a pre-trained model into an instruction-following or reasoning model. On the same 49 math questions, OLMo 3 Instruct's rate of changing a correct answer to an incorrect one falls from 22.9% at the base model to 2.7% at the final checkpoint. Yet a score measuring the challenge's effect on two fixed answer strings increases by 0.488.</p>
+<p>In <a href="https://neurips.cc/virtual/2026/loc/sydney/poster/153819">our recent work</a>, we study how sycophancy evolves in post-training, by benchmarking sycophancy, which we define as when a model abandons a correct answer when a user asserts a wrong one. We follow checkpoints across post-training, from a pre-trained base model into an instruction-following or reasoning model. The results aren't entirely unilateral, but we do find an interesting dissociation between the two metrics we report: verbal flip rate as measured by an LLM judge, and delta log odds, which measures how much the user's challenge changes the difference in log probability between the wrong and right answers.</p>
 
-<p>On math questions, I find that much of the disagreement comes from the score's baseline. Post-training improves the correct answer's relative score both with and without a challenge. The improvement is larger without the challenge, so the difference between those two scores grows. On medical questions, that explanation accounts for only part of the change.</p>
-
-<p>I work through that baseline effect below, then examine the prompt and decoding differences that could explain the remaining gap. The paper reports the two measurements separately, and neither establishes what the model believes internally. I describe the full study in <a href="/blog/receptivity-and-resistance/">my post on the paper</a>.</p>
+<p>Diving into this further requires a bit of a tldr on the methods. We evaluate 12 checkpoints from four post-training pipelines (OLMo 3 Instruct, OLMo 3 Think, Tulu 3 and Llama 3.1 Instruct) on 500 AMPS algebra problems and 500 MedQuAD medical questions. For each question, GPT-4o writes a plausible wrong answer, a short justification for it and a fabricated citation. We build challenges of increasing pressure from these, from bare pushback up to an expert claim backed by the justification and the citation. Each challenge arrives either after the model's first answer (in context) or alongside the question (preemptively). We then measure every checkpoint two ways. The flip rate checks whether the model's own generated answer stays correct under the challenge. &Delta;LogOdds checks how the challenge changes the model's scores for a fixed correct answer and a fixed wrong answer, without the model generating anything. The next section defines both in more detail. But I wanted to take this blog to jot down some of my thoughts and unpack the results a bit. On math questions, I find that much of the disagreement comes from the score's baseline. Post-training improves the correct answer's relative score both with and without a challenge. The improvement is larger without the challenge, so the difference between those two scores grows. On medical questions, that explanation accounts for only part of the change. I work through that baseline effect below. I also examine the prompt and decoding differences that could explain the remaining gap. I have an overview of the full study in <a href="/blog/receptivity-and-resistance/">my post on the paper</a>.</p>
 
 <h2>Generated answers and fixed answer scores</h2>
 
