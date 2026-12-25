@@ -9,6 +9,9 @@
 # photos/books/. Until it has one, the Reading page shows a plain title card.
 
 current:
+  - title: East of Eden
+    author: John Steinbeck
+    added: 2026-12-25
   - title: Of Human Bondage
     author: W. Somerset Maugham
     added: 2026-11-28
