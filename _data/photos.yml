@@ -1,0 +1,32 @@
+# Photos on the wall at the bottom of the About page (_layouts/about.html), in the order they
+# appear. Save each photo in photos/wall/ at about 1600px on the long side, then list it here.
+# width and height are the file's size in pixels, so the page saves the space before it loads.
+# place shows as a small line under the caption. credit and credit_url are optional and add a
+# link to where the photo first appeared.
+- file: costa-rica-shark.jpg
+  width: 1600
+  height: 1387
+  caption: Nurse shark
+  place: Costa Rica
+  alt: Seven people on a boat smiling around a nurse shark held over a tub of water, with forested hills behind them
+
+- file: costa-rica-drone.jpg
+  width: 1600
+  height: 1456
+  caption: The drone
+  place: Costa Rica
+  alt: Seven people in matching rash guards standing on a beach under a cloudy sky while a small drone hovers above them
+
+- file: costa-rica-team.jpg
+  width: 1525
+  height: 1600
+  caption: The team
+  place: Costa Rica
+  alt: Seven people in rash guards and sun hats posing on a sandy beach in front of green shrubs, with two kneeling in front
+
+- file: sle.jpg
+  width: 1600
+  height: 1192
+  caption: Structured Liberal Education
+  place: Stanford
+  alt: About fourteen students standing together on outdoor steps under a clear blue sky

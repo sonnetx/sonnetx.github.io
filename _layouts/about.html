@@ -149,6 +149,213 @@
             font-size: 13px;
         }
 
+        /* Photo wall under the text. Photos come from _data/photos.yml and sit two to a row as
+           taped polaroids, each tilted a little. Clicking one opens it larger in the viewer. */
+        .photo-wall {
+            --frame: #fff;
+            --frame-shadow: rgba(0, 0, 0, 0.07);
+            --frame-shadow-lift: rgba(0, 0, 0, 0.14);
+            --tape: rgba(222, 214, 192, 0.75);
+            --photo-placeholder: #f1f1f1;
+            margin-top: 64px;
+        }
+
+        :root[data-theme="dark"] .photo-wall {
+            --frame: #232327;
+            --frame-shadow: rgba(0, 0, 0, 0.45);
+            --frame-shadow-lift: rgba(0, 0, 0, 0.6);
+            --tape: rgba(190, 180, 155, 0.28);
+            --photo-placeholder: #2b2b30;
+        }
+
+        .photo-wall h2 {
+            font-size: 26px;
+            font-weight: normal;
+            margin-bottom: 36px;
+        }
+
+        .wall {
+            --gap: 36px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 44px var(--gap);
+            padding: 0 8px;
+        }
+
+        .snap {
+            --tilt: -1.6deg;
+            position: relative;
+            flex: 0 0 calc((100% - var(--gap)) / 2);
+            min-width: 0;
+            padding: 10px 10px 0;
+            background: var(--frame);
+            border-radius: 3px;
+            box-shadow: 0 1px 2px var(--frame-shadow), 0 10px 24px -10px var(--frame-shadow-lift);
+            transform: rotate(var(--tilt));
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s;
+        }
+
+        .snap:nth-child(4n+2) { --tilt: 1.4deg; margin-top: 22px; }
+        .snap:nth-child(4n+3) { --tilt: 0.9deg; }
+        .snap:nth-child(4n+4) { --tilt: -1.1deg; margin-top: 22px; }
+
+        /* A strip of tape holding each photo to the wall. */
+        .snap::before {
+            content: '';
+            position: absolute;
+            top: -11px;
+            left: 50%;
+            width: 76px;
+            height: 22px;
+            background: var(--tape);
+            transform: translateX(-50%) rotate(-3deg);
+            pointer-events: none;
+        }
+
+        .snap:nth-child(even)::before {
+            transform: translateX(-50%) rotate(4deg);
+        }
+
+        .snap:hover,
+        .snap:focus-within {
+            transform: rotate(0deg) translateY(-4px) scale(1.02);
+            box-shadow: 0 2px 4px var(--frame-shadow), 0 18px 34px -12px var(--frame-shadow-lift);
+            z-index: 2;
+        }
+
+        .content .snap-open,
+        .content .snap-open:hover {
+            border-bottom: none;
+        }
+
+        .snap-open {
+            display: block;
+            cursor: zoom-in;
+            border-radius: 2px;
+        }
+
+        .snap-open:focus-visible {
+            outline: 2px solid var(--link-color);
+            outline-offset: 3px;
+        }
+
+        .snap img {
+            display: block;
+            width: 100%;
+            height: auto;
+            border-radius: 2px;
+            background: var(--photo-placeholder);
+        }
+
+        .snap figcaption {
+            padding: 10px 4px 12px;
+            font-size: 15px;
+            line-height: 1.35;
+            text-align: center;
+        }
+
+        .snap figcaption small {
+            display: block;
+            margin-top: 3px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--text-faint);
+        }
+
+        .snap figcaption small a {
+            color: inherit;
+        }
+
+        /* The viewer that opens when a photo is clicked. Arrows step through the wall. */
+        .photo-viewer {
+            border: none;
+            margin: auto;
+            padding: 14px 14px 4px;
+            max-width: min(92vw, 1000px);
+            max-height: 92vh;
+            background: var(--popup-bg);
+            color: var(--text-color);
+            border-radius: 6px;
+            box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.5);
+            cursor: zoom-out;
+            overflow: visible;
+        }
+
+        .photo-viewer:focus {
+            outline: none;
+        }
+
+        .photo-viewer::backdrop {
+            background: rgba(10, 10, 12, 0.78);
+            backdrop-filter: blur(6px);
+        }
+
+        .photo-viewer img {
+            display: block;
+            max-width: 100%;
+            max-height: calc(92vh - 70px);
+            margin: 0 auto;
+            border-radius: 2px;
+        }
+
+        .photo-viewer p {
+            padding: 8px 0 6px;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        .viewer-btn {
+            position: absolute;
+            top: 50%;
+            display: grid;
+            place-items: center;
+            width: 40px;
+            height: 40px;
+            margin-top: -20px;
+            border: 1px solid var(--border-color);
+            border-radius: 50%;
+            background: var(--popup-bg);
+            color: var(--text-color);
+            font-size: 22px;
+            cursor: pointer;
+            box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.4);
+        }
+
+        .viewer-btn:hover {
+            background: var(--surface-hover);
+        }
+
+        .viewer-btn[hidden] {
+            display: none;
+        }
+
+        .viewer-btn:focus-visible {
+            outline: 2px solid var(--link-color);
+            outline-offset: 2px;
+        }
+
+        .viewer-btn.prev { left: -20px; }
+        .viewer-btn.next { right: -20px; }
+
+        .viewer-btn.close {
+            top: -16px;
+            right: -16px;
+            width: 34px;
+            height: 34px;
+            margin-top: 0;
+            font-size: 18px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .snap {
+                transition: none;
+            }
+        }
+
         footer {
             margin-top: 80px;
             padding-top: 40px;
@@ -168,6 +375,21 @@
             .page-title {
                 font-size: 28px;
             }
+
+            .wall {
+                gap: 40px;
+                padding: 0 4px;
+            }
+
+            .snap,
+            .snap:nth-child(n) {
+                flex-basis: 100%;
+                margin-top: 0;
+            }
+
+            .viewer-btn.prev { left: 6px; }
+            .viewer-btn.next { right: 6px; }
+            .viewer-btn.close { right: -8px; }
         }
     </style>
 </head>
@@ -181,12 +403,34 @@
             <div class="content">
 {{ content }}
             </div>
+
+            {%- if site.data.photos and site.data.photos.size > 0 %}
+            <section class="photo-wall content" aria-labelledby="photos-title">
+                <h2 id="photos-title">Photos</h2>
+                <div class="wall">
+                    {%- for photo in site.data.photos %}
+                    <figure class="snap">
+                        <a class="snap-open" href="/photos/wall/{{ photo.file }}"><img src="/photos/wall/{{ photo.file }}" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.alt | escape }}" loading="lazy"></a>
+                        <figcaption>{{ photo.caption }}{% if photo.place or photo.credit %}<small>{{ photo.place }}{% if photo.place and photo.credit %} &middot; {% endif %}{% if photo.credit %}<a href="{{ photo.credit_url }}">{{ photo.credit }}</a>{% endif %}</small>{% endif %}</figcaption>
+                    </figure>
+                    {%- endfor %}
+                </div>
+            </section>
+            {%- endif %}
         </main>
 
         <footer>
             <p>&copy; 2026 Sonnet Xu. All rights reserved.</p>
         </footer>
     </div>
+
+    <dialog class="photo-viewer" aria-label="Photo" tabindex="-1">
+        <img alt="">
+        <p></p>
+        <button class="viewer-btn prev" type="button" aria-label="Previous photo"><i class="ri-arrow-left-s-line" aria-hidden="true"></i></button>
+        <button class="viewer-btn next" type="button" aria-label="Next photo"><i class="ri-arrow-right-s-line" aria-hidden="true"></i></button>
+        <button class="viewer-btn close" type="button" aria-label="Close"><i class="ri-close-line" aria-hidden="true"></i></button>
+    </dialog>
     <script>
         // Markdown links can't set a target, so open outside sites in a new tab here.
         document.querySelectorAll('.content a[href^="http"]').forEach(a => a.target = '_blank');
@@ -212,6 +456,49 @@
                 if (!el.contains(e.target)) el.classList.remove('open');
             });
         });
+
+        // Photo wall viewer. Each photo is a plain link to the image, so it still opens without
+        // the dialog. Clicking anywhere but the buttons closes it, and the arrow keys step through.
+        (() => {
+            const viewer = document.querySelector('.photo-viewer');
+            const snaps = [...document.querySelectorAll('.snap')];
+            if (!viewer || !viewer.showModal || !snaps.length) return;
+            const big = viewer.querySelector('img');
+            const caption = viewer.querySelector('p');
+            let index = 0;
+
+            const show = i => {
+                index = (i + snaps.length) % snaps.length;
+                const img = snaps[index].querySelector('img');
+                const cap = snaps[index].querySelector('figcaption');
+                const place = cap.querySelector('small');
+                big.src = img.currentSrc || img.src;
+                big.alt = img.alt;
+                caption.textContent = place
+                    ? `${cap.firstChild.textContent}, ${place.textContent}`
+                    : cap.textContent;
+            };
+
+            snaps.forEach((snap, i) => {
+                snap.querySelector('.snap-open').addEventListener('click', e => {
+                    e.preventDefault();
+                    show(i);
+                    viewer.showModal();
+                    viewer.focus();
+                });
+            });
+            viewer.querySelector('.prev').hidden = viewer.querySelector('.next').hidden = snaps.length < 2;
+            viewer.addEventListener('click', e => {
+                const btn = e.target.closest('.viewer-btn');
+                if (btn && btn.classList.contains('prev')) show(index - 1);
+                else if (btn && btn.classList.contains('next')) show(index + 1);
+                else viewer.close();
+            });
+            viewer.addEventListener('keydown', e => {
+                if (e.key === 'ArrowLeft') show(index - 1);
+                else if (e.key === 'ArrowRight') show(index + 1);
+            });
+        })();
     </script>
     <script data-goatcounter="https://sonnetx.goatcounter.com/count"
             async src="//gc.zgo.at/count.js"></script>
