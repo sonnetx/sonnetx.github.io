@@ -2,7 +2,8 @@
 layout: about
 title: About
 # Hovering over "reading" below shows books from _data/reading.yml. Other hover notes use
-# _includes/note.html, as on "brunch". The photo wall under the text comes from _data/photos.yml.
+# _includes/note.html, as on "brunch". Adding photo_wall: true shows the photo wall from
+# _data/photos.yml under the text. It is hidden for now.
 ---
 
 I'm Sonnet, an undergraduate at Stanford studying computer science (AI track) and math, advised by [Sanmi Koyejo](https://cs.stanford.edu/~sanmi/) at the Stanford AI Lab. My research spans LLM evaluation and safety with the [Daneshjou Lab](https://daneshjoulab.com) and ML systems.

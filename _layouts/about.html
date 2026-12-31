@@ -404,7 +404,8 @@
 {{ content }}
             </div>
 
-            {%- if site.data.photos and site.data.photos.size > 0 %}
+            {%- comment -%} The photo wall shows only when about.md sets photo_wall: true. {%- endcomment -%}
+            {%- if page.photo_wall and site.data.photos and site.data.photos.size > 0 %}
             <section class="photo-wall content" aria-labelledby="photos-title">
                 <h2 id="photos-title">Photos</h2>
                 <div class="wall">
@@ -424,6 +425,7 @@
         </footer>
     </div>
 
+    {%- if page.photo_wall %}
     <dialog class="photo-viewer" aria-label="Photo" tabindex="-1">
         <img alt="">
         <p></p>
@@ -431,6 +433,7 @@
         <button class="viewer-btn next" type="button" aria-label="Next photo"><i class="ri-arrow-right-s-line" aria-hidden="true"></i></button>
         <button class="viewer-btn close" type="button" aria-label="Close"><i class="ri-close-line" aria-hidden="true"></i></button>
     </dialog>
+    {%- endif %}
     <script>
         // Markdown links can't set a target, so open outside sites in a new tab here.
         document.querySelectorAll('.content a[href^="http"]').forEach(a => a.target = '_blank');
