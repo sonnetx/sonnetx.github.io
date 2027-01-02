@@ -9,9 +9,9 @@
 # photos/books/. Until it has one, the Reading page shows a plain title card.
 
 current:
-  - title: East of Eden
-    author: John Steinbeck
-    added: 2026-12-25
+  - title: Fight Club
+    author: Chuck Palahniuk
+    added: 2027-01-01
   - title: Of Human Bondage
     author: W. Somerset Maugham
     added: 2026-11-28
@@ -47,11 +47,11 @@ to_read:
   - title: The Prize
     author: Daniel Yergin
     added: 2026-11-07
-  - title: Fight Club
-    author: Chuck Palahniuk
-    added: 2026-11-07
 
 finished:
+  - title: East of Eden
+    author: John Steinbeck
+    added: 2027-01-01
   - title: Orange Is the New Black
     author: Piper Kerman
     added: 2026-11-15
